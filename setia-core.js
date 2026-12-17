@@ -1,0 +1,1277 @@
+(function (root) {
+  'use strict';
+
+  const DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+  const SUMMARY_FIELDS = [
+    'studentCount', 'classCount', 'gradeCount', 'staffCount', 'activeStaffCount',
+    'totalAssessed', 'totalCollected', 'totalOutstanding', 'totalOverdue', 'totalExpenses'
+  ];
+
+  function toAscii(value) {
+    return String(value == null ? '' : value)
+      .replace(/[۰-۹]/g, d => String(DIGITS.indexOf(d)))
+      .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  }
+
+  function normalize(value) {
+    return toAscii(value).toLowerCase()
+      .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[\u200c\u200f]/g, ' ')
+      .replace(/[؟?!،؛,:.()[\]{}«»"'`]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+
+  function number(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function faCount(value) { return number(value).toLocaleString('fa-IR'); }
+
+  function money(value) {
+    const n = Math.round(number(value));
+    return n.toLocaleString('en-US').replace(/\d/g, d => DIGITS[Number(d)]) + ' ریال';
+  }
+
+  function percent(value, total) {
+    return total > 0 ? (value * 100 / total).toLocaleString('fa-IR', { maximumFractionDigits: 1 }) + '٪' : 'قابل محاسبه نیست (مخرج صفر است)';
+  }
+
+  // پاسخ عادی اطلاعات کافی دارد؛ با درخواست صریح کاربر، فهرست گسترده‌تر می‌شود.
+  function detailLimit(question, total, normal = 30) {
+    const q = normalize(question || '');
+    const full = /همه|کامل|فهرست کامل|جزئیات بیشتر|اطلاعات بیشتر|بیشتر|تمام|یکجا/.test(q);
+    return Math.min(Math.max(0, total), full ? 200 : normal);
+  }
+
+  function sortedMonths(map) {
+    return Object.entries(map || {}).map(([key, amount]) => ({ key, amount: number(amount) }))
+      .filter(x => /^\d{4}[/-]\d{1,2}$/.test(toAscii(x.key)))
+      .sort((a, b) => toAscii(a.key).replace('-', '/').localeCompare(toAscii(b.key).replace('-', '/')));
+  }
+
+  function monthName(key) {
+    const names = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+    const m = toAscii(key).replace('-', '/').split('/');
+    const index = Number(m[1]) - 1;
+    return names[index] ? names[index] + ' ' + m[0].replace(/\d/g, d => DIGITS[Number(d)]) : key;
+  }
+
+  function monthlyAnswer(ctx) {
+    const months = sortedMonths(ctx.expensesByMonth);
+    if (!months.length) return 'اطلاعات ماهانهٔ هزینه برای مقایسه ثبت نشده است.';
+    if (months.length === 1) return `فقط یک ماه دارای هزینه ثبت شده است: ${monthName(months[0].key)}، ${money(months[0].amount)}. برای تحلیل روند، حداقل دو ماه لازم است.`;
+    const prev = months[months.length - 2], last = months[months.length - 1];
+    const delta = last.amount - prev.amount;
+    const change = prev.amount > 0 ? percent(Math.abs(delta), prev.amount) : 'قابل محاسبه نیست (هزینهٔ ماه قبل صفر بوده است)';
+    const direction = delta > 0 ? 'افزایش' : delta < 0 ? 'کاهش' : 'بدون تغییر';
+    return [
+      '**روند هزینهٔ ماهانه بر اساس داده‌های ثبت‌شده**',
+      `${monthName(prev.key)}: ${money(prev.amount)}`,
+      `${monthName(last.key)}: ${money(last.amount)}`,
+      `تغییر: ${direction} ${money(Math.abs(delta))} (${change} نسبت به ماه قبل).`,
+      'این مقایسه فقط جمع هزینه‌های ثبت‌شده را نشان می‌دهد و علت تغییر را مشخص نمی‌کند.'
+    ].join('\n');
+  }
+
+  function financialAnswer(ctx) {
+    const s = ctx.summary || {};
+    const assessed = number(s.totalAssessed), collected = number(s.totalCollected);
+    const expenses = number(s.totalExpenses), outstanding = number(s.totalOutstanding);
+    const gap = collected - expenses;
+    const topExpense = Object.entries(ctx.expensesByCategory || {}).map(([name, amount]) => [name, number(amount)]).sort((a, b) => b[1] - a[1])[0];
+    const lines = [
+      '**خلاصهٔ مدیریتی مدرسه**',
+      `مدرسه: ${ctx.school || '—'} | سال تحصیلی: ${ctx.schoolYear || 'نامشخص'}`,
+      `دانش‌آموزان: ${number(s.studentCount)} نفر | کلاس‌ها: ${number(s.classCount)} | کارکنان فعال: ${number(s.activeStaffCount)}/${number(s.staffCount)}`,
+      `کل مطالبات ثبت‌شده: ${money(assessed)}`,
+      `کل دریافتی ثبت‌شده: ${money(collected)} (${percent(collected, assessed)} از مطالبات)`,
+      `ماندهٔ مطالبات: ${money(outstanding)} | مبلغ معوق ثبت‌شده: ${money(s.totalOverdue)}`,
+      `کل هزینه‌های ثبت‌شده: ${money(expenses)}`,
+      `دریافتی منهای هزینه‌های ثبت‌شده: ${money(gap)} (جریان خالص حساب بانکی یا سود مدرسه نیست)`
+    ];
+    if (topExpense && topExpense[1] > 0) lines.push(`بزرگ‌ترین سرفصل هزینه: ${topExpense[0]}، ${money(topExpense[1])} (${percent(topExpense[1], expenses)} از هزینه‌ها).`);
+    const topIncome=Object.entries(ctx.incomeByCategory||{}).map(([name,amount])=>[name,number(amount)]).sort((a,b)=>b[1]-a[1])[0];
+    if(topIncome&&topIncome[1]>0)lines.push(`بزرگ‌ترین سرفصل دریافت: ${topIncome[0]}، ${money(topIncome[1])} (${percent(topIncome[1],collected)} از دریافتی‌ها).`);
+    if (assessed === 0) lines.push('نکته: برای محاسبهٔ نرخ وصول، مطالبات ثبت‌شده صفر است؛ درصد وصول قابل محاسبه نیست.');
+    return lines.join('\n');
+  }
+
+  function debtAnswer(question, ctx) {
+    const s = ctx.summary || {};
+    const students = Array.isArray(ctx.students) ? ctx.students : [];
+    const owing = students.filter(x => number(x.remaining) > 0).sort((a, b) => number(b.remaining) - number(a.remaining));
+    const byClass = new Map();
+    owing.forEach(x => {
+      const key = String(x.class || 'بدون کلاس');
+      const item = byClass.get(key) || { count: 0, amount: 0 };
+      item.count++; item.amount += number(x.remaining); byClass.set(key, item);
+    });
+    const classes = [...byClass.entries()].sort((a, b) => b[1].amount - a[1].amount);
+    const lines = [
+      '**وضعیت مطالبات بر اساس اطلاعات ثبت‌شده**',
+      `دانش‌آموزان دارای مانده: ${owing.length} نفر`,
+      `کل ماندهٔ مطالبات: ${money(s.totalOutstanding)}`,
+      `مبلغ سررسیدگذشتهٔ ثبت‌شده: ${money(s.totalOverdue)}`
+    ];
+    if (/کلاس|پایه/.test(question) && classes.length) {
+      const limit = detailLimit(question, classes.length, 30);
+      lines.push('**مانده به تفکیک کلاس**', ...classes.slice(0, limit).map(([name, item], i) => `${i + 1}. ${name}: ${money(item.amount)} (${item.count} دانش‌آموز)`));
+    } else if (owing.length) {
+      const limit = detailLimit(question, owing.length, 30);
+      lines.push('**فهرست دانش‌آموزان بدهکار**', ...owing.slice(0, limit).map((x, i) => `${i + 1}. ${x.student || 'بدون نام'} — ${x.class || 'بدون کلاس'} — مانده ${money(x.remaining)}${number(x.overdue) > 0 ? ' — معوق ' + money(x.overdue) : ''}`));
+      if (owing.length > limit) lines.push(`از ${owing.length} دانش‌آموز بدهکار، ${limit} مورد نمایش داده شد؛ برای موارد بیشتر بنویسید «فهرست کامل بدهکاران».`);
+    } else {
+      lines.push('در داده‌های فعلی ماندهٔ بدهی ثبت نشده است.');
+    }
+    lines.push('ماندهٔ بدهی با مبلغ معوق یکی نیست؛ معوق فقط بخش دارای سررسید گذشته است.');
+    return lines.join('\n');
+  }
+
+  function expenseAnswer(question, ctx) {
+    const s = ctx.summary || {};
+    let entries = Object.entries(ctx.expensesByCategory || {}).map(([name, value]) => [name, number(value)]).sort((a, b) => b[1] - a[1]);
+    const category=entries.find(([name])=>normalize(question).includes(normalize(name)));
+    if(category) entries=entries.filter(([name])=>name===category[0]);
+    const total=category?category[1]:number(s.totalExpenses);
+    const lines = ['**تحلیل هزینه‌های ثبت‌شده**', `جمع هزینه‌ها${category?' در سرفصل '+category[0]:''}: ${money(total)}`];
+    if (entries.length) {
+      const limit = detailLimit(question, entries.length, 30);
+      lines.push('**سرفصل‌ها (سهم از کل هزینه)**', ...entries.slice(0, limit).map(([name, value]) => `• ${name}: ${money(value)} — ${percent(value, number(s.totalExpenses))}`));
+    } else lines.push('هنوز هزینه‌ای در سرفصل‌ها ثبت نشده است.');
+    if (/روند|مقایسه|ماهانه|ماه قبل|ماه های اخیر/.test(question)) lines.push('', monthlyAnswer(ctx));
+    if (/حقوق|دستمزد|پرسنل|کارمند|کارکنان|معلم/.test(question)) lines.push(`تعداد کارکنان ثبت‌شده: ${number(s.staffCount)} نفر؛ فعال: ${number(s.activeStaffCount)} نفر.`);
+    return lines.join('\n');
+  }
+
+  const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+  const STOP = new Set(['از', 'به', 'در', 'را', 'با', 'برای', 'که', 'چقدر', 'چی', 'چه', 'کدام', 'کن', 'کنه', 'است', 'هست', 'بود', 'شده', 'می', 'شود', 'بده', 'بگو', 'لطفا', 'لطفاً', 'مدرسه', 'ثبت', 'اطلاعات', 'برنامه']);
+
+  function matchingPeriod(date, q) {
+    const d = toAscii(date || '').replace(/-/g, '/');
+    const year = (q.match(/(?:^|\D)((?:13|14)\d{2})(?:\D|$)/) || [])[1];
+    if (year && !d.startsWith(year + '/')) return false;
+    const monthIndex = MONTHS.findIndex(m => q.includes(normalize(m)));
+    if (monthIndex >= 0) {
+      const m = (d.split('/')[1] || '').padStart(2, '0');
+      if (Number(m) !== monthIndex + 1) return false;
+    }
+    return true;
+  }
+
+  function personMatches(q, records, key) {
+    const rows=(records||[]).map(record=>({record,name:normalize(record&&record[key])})).filter(x=>x.name&&x.name.length>=2);
+    const exact=rows.filter(x=>q.includes(x.name));
+    if(exact.length)return exact.map(x=>x.record);
+    const counts=new Map();
+    rows.forEach(x=>x.name.split(' ').forEach(token=>{if(token.length>=3&&!STOP.has(token))counts.set(token,(counts.get(token)||0)+1)}));
+    const terms=new Set(q.split(' '));
+    const unique=rows.filter(x=>x.name.split(' ').some(token=>token.length>=3&&!STOP.has(token)&&counts.get(token)===1&&terms.has(token)));
+    if(unique.length)return unique.map(x=>x.record);
+    // نام کوچک مشترک باید همهٔ پرونده‌های منطبق را برگرداند، نه فقط اولین مورد.
+    // این مسیر زمانی فعال می‌شود که هیچ تطبیق تک‌واژهٔ یکتا پیدا نشده باشد.
+    return rows.filter(x=>x.name.split(' ').some(token=>token.length>=2&&!STOP.has(token)&&terms.has(token))).map(x=>x.record);
+  }
+
+  function isStudentProfileQuestion(question) {
+    return /پرونده|پروفایل|ریز مالی|وضعیت مالی|حساب مالی|سوابق مالی/.test(question);
+  }
+
+  function isEmployeeProfileQuestion(question) {
+    return /پرونده|پروفایل|اطلاعات|سوابق|وضعیت|حقوق|دستمزد|مزایا|بیمه|پرداخت/.test(question);
+  }
+
+  // نگاشت فرمان صوتی/متنی به گزارش رسمی داخل سامانه.
+  function reportIntent(question, ctx) {
+    const q = normalize(question || '');
+    if (!/گزارش|فهرست|لیست|تراز|خلاصه|آنالیز|بدهکار/.test(q)) return null;
+    // «چطور گزارش بگیرم؟» is a how-to question, not a command to open a report.
+    if (/چطور|چطوری|چگونه|چجوری|چه جوری|نحوه|راهنما|آموزش|کجا|مراحل|یاد بده|توضیح بده/.test(q)) return null;
+    // A question with a concrete filter (month, class, head, person, deleted students) wants the answer itself, not an empty report page.
+    if (ctx && typeof ctx === 'object') {
+      const specific = monthsIn(q).length || /ماه جاری|این ماه|ماه (?:گذشته|قبل)/.test(q) || resolveClasses(q, ctx).length || /حذف ?شده|حذف ?گردیده/.test(q) && /دانش آموز/.test(q) ||
+        findStaff(q, ctx).length && /فیش|حقوق|اطلاعات/.test(q) || (!/سرفصل ها|همه سرفصل/.test(q) && /سرفصل/.test(q) && headIn(q, ctx));
+      if (specific) return null;
+    }
+    const match = (id, label, pattern) => pattern.test(q) ? { id, label } : null;
+    return match('od', 'اقساط معوق', /اقساط معوق|قسط معوق|اقساط سررسید گذشته/) ||
+      match('db', 'فهرست بدهکاران', /بدهکار|مطالبات|مانده بدهی|کل بدهی/) ||
+      match('e', 'گزارش هزینه‌ها', /هزینه|مخارج|خرج/) ||
+      match('p', 'گزارش حقوق و دستمزد', /حقوق|دستمزد|فیش حقوق|پرداخت حقوق/) ||
+      match('bi', 'لیست بیمه', /بیمه|تامین اجتماعی|تأمین اجتماعی/) ||
+      match('st', 'فهرست کارکنان', /کارمند|کارکنان|پرسنل/) ||
+      match('dx', 'تراکنش‌های حذف‌شده', /حذف ?شده|حذف ?گردیده/) ||
+      match('sl', 'فهرست دانش‌آموزان', /دانش آموز|دانش‌آموز|دانش آموزان|دانش‌آموزان|شاگرد/) ||
+      match('h', 'گزارش سرفصل‌ها', /سرفصل/) ||
+      match('dx', 'تراکنش‌های حذف‌شده', /حذف شده|حذف‌شده|حذف گردیده/) ||
+      match('j', 'گزارش حسابداری و تراز', /تراز|حسابداری|دفتر روزنامه|سند حسابداری/) ||
+      match('m', 'خلاصه مدیریتی مالی', /خلاصه مدیریتی|خلاصه مالی|گزارش کلی مالی/) ||
+      match('a', 'آنالیز نموداری', /آنالیز|تحلیل نموداری|گزارش مالی/);
+  }
+
+  function studentAnswer(student, question) {
+    const lines = [
+      `**پروندهٔ مالی ${student.student || 'دانش‌آموز'}**`,
+      `پایه/کلاس: ${student.class || 'ثبت نشده'}`,
+      ...(student.gender ? [`جنسیت: ${student.gender}`] : []),
+      ...(student.birthDate && /تولد|سن/.test(question) ? [`تاریخ تولد ثبت‌شده: ${student.birthDate}`] : []),
+      ...(student.father && /پدر|نام پدر/.test(question) ? [`نام پدر ثبت‌شده: ${student.father}`] : []),
+      ...(student.studentNo && /شماره دانش|شناسه دانش/.test(question) ? [`شماره دانش‌آموزی: ${student.studentNo}`] : []),
+      `کل مطالبات: ${money(student.assessed)} | پرداخت‌شده: ${money(student.paid)} | مانده: ${money(student.remaining)}`,
+      `مبلغ معوق ثبت‌شده: ${money(student.overdue)}`
+    ];
+    if (/تلفن|شماره تماس|آدرس|نشانی|کد ملی|نام پدر|تاریخ تولد|شماره دانش/.test(question)) lines.push('اطلاعات تماس، نشانی و شناسه‌های هویتی در دسترس دستیار قرار نمی‌گیرند و نمایش داده نمی‌شوند.');
+    const dues = Array.isArray(student.dues) ? student.dues : [];
+    if (dues.length) {
+      lines.push('**به تفکیک سرفصل**', ...dues.map(d => `• ${d.category}: مطالبه ${money(d.assessed)}، پرداخت ${money(d.paid)}، مانده ${money(d.remaining)}`));
+      const installments = dues.flatMap(d => (d.installments || []).map(i => ({ ...i, category: d.category }))).filter(i => i.remaining > 0);
+      if (installments.length && /قسط|سررسید|موعد|تاریخ|معوق/.test(question)) {
+        const installmentLimit=detailLimit(question,installments.length,12);
+        lines.push('**قسط‌های باز**', ...installments.slice(0, installmentLimit).map(i => `• ${i.category} — ${i.label}: مانده ${money(i.remaining)}${i.due ? '، سررسید ' + i.due : '، سررسید ثبت نشده'}`));
+      }
+    }
+    let pays = (Array.isArray(student.dues) ? student.dues.flatMap(d => (d.installments || []).flatMap(i => (i.payments || []).map(p => ({ ...p, category: d.category, installment: i.label })))) : []);
+    if (/\d{4}|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند/.test(question)) pays=pays.filter(p=>matchingPeriod(p.date,question));
+    const payLimit=detailLimit(question,pays.length,8); pays=pays.slice(-payLimit).reverse();
+    if (pays.length && /پرداخت|دریافت|رسید|تراکنش|واریز/.test(question)) lines.push('**پرداخت‌های ثبت‌شدهٔ اخیر**', ...pays.map(p => `• ${p.date || 'بدون تاریخ'} — ${p.category} — ${money(p.amount)} — ${p.method || 'روش ثبت نشده'}${p.refund ? ' (عودت)' : ''}`));
+    if (!dues.length) lines.push('برای این دانش‌آموز ریز مطالبه‌ای در داده‌های قابل‌دسترسی ثبت نشده است.');
+    return lines.join('\n');
+  }
+
+  function employeeAnswer(employee, context, question) {
+    const lines = [`**اطلاعات ثبت‌شدهٔ ${employee.name || 'کارمند'}**`, `سمت: ${employee.position || 'ثبت نشده'} | وضعیت: ${employee.active ? 'فعال' : 'غیرفعال'}`, ...(employee.workingSince && /شروع|استخدام|سابقه/.test(question) ? [`تاریخ شروع: ${employee.workingSince}`] : [])];
+    if (/تلفن|آدرس|نشانی|کد ملی|شماره بیمه|حساب|شبا/.test(question)) lines.push('اطلاعات تماس، شناسه‌های هویتی و بانکی از زمینهٔ دستیار حذف شده‌اند و قابل نمایش نیستند.');
+    if (/حقوق|دستمزد|مزایا|بیمه|پرداخت/.test(question)) {
+      lines.push(`حقوق پایهٔ ماهانهٔ ثبت‌شده: ${money(employee.baseSalary)}`, `مزایای ثابت ثبت‌شده: ${money(employee.allowances)}`, ...(number(employee.responsibility)>0 ? [`حق مسئولیت ثبت‌شده: ${money(employee.responsibility)}`] : []), `وضعیت بیمه: ${employee.insured ? 'مشمول بیمه' : 'غیرمشمول بیمه'}`);
+      let pay = (context.expenses || []).filter(x => normalize(x.employee) === normalize(employee.name) && x.payroll);
+      if (/\d{4}|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند/.test(question)) pay=pay.filter(x=>matchingPeriod(x.date,question));
+      const payrollLimit=detailLimit(question,pay.length,6); pay=pay.slice(-payrollLimit);
+      const fiches = payrollRows(context).filter(r => normalize(r.employee) === normalize(employee.name)).sort((a, b) => number(b.year) * 13 + number(b.month) - (number(a.year) * 13 + number(a.month)));
+      if (fiches.length) lines.push('**فیش‌های حقوقی ثبت‌شده**', ...fiches.slice(0, detailLimit(question, fiches.length, 6)).map(r => `• ${monthName(r.year + '/' + r.month)}: ناخالص ${money(r.gross)}؛ خالص ${money(r.net)}؛ ${r.status === 'paid' ? 'پرداخت‌شده' : 'منتظر پرداخت'}`));
+      if (pay.length) lines.push('**فیش/هزینه‌های حقوق ثبت‌شدهٔ اخیر**', ...pay.reverse().map(x => `• ${x.date || 'بدون تاریخ'}: خالص پرداختی ${money(x.payroll.netPaid || x.amount)}؛ حقوق پایه ${money(x.payroll.base)}؛ اضافه‌کار ${money(x.payroll.overtime)}؛ مالیات ${money(x.payroll.tax)}`));
+    }
+    return lines.join('\n');
+  }
+
+  function classAnswer(q, context) {
+    const students = Array.isArray(context.students) ? context.students : [];
+    if (/دختر|پسر|جنسیت/.test(q)) {
+      const girls=students.filter(x=>normalize(x.gender)==='زن').length, boys=students.filter(x=>normalize(x.gender)==='مرد').length, unknown=students.length-girls-boys;
+      if (/کلاس|پایه/.test(q) && Array.isArray(context.classes)) { const rows=context.classes.map(c=>{const st=students.filter(x=>x.class===c.name);return `${c.name}: ${st.filter(x=>normalize(x.gender)==='زن').length} دختر، ${st.filter(x=>normalize(x.gender)==='مرد').length} پسر، ${st.length} نفر`;}); return `**آمار جنسیتی دانش‌آموزان**\nکل: ${students.length} نفر؛ دختر: ${girls}؛ پسر: ${boys}؛ جنسیت ثبت‌نشده: ${unknown}\n\n${rows.join('\n')}`; }
+      return `**آمار جنسیتی دانش‌آموزان**\nدختر: ${faCount(girls)} نفر\nپسر: ${faCount(boys)} نفر\nجنسیت ثبت‌نشده: ${faCount(unknown)} نفر\nمجموع: ${faCount(students.length)} نفر`;
+    }
+    if (/فهرست|اسامی|نام دانش/.test(q) && /دانش آموز|کلاس|پایه/.test(q) && !/بدهکار|پرداخت|بدهی/.test(q)) {
+      const names=students.slice();
+      const selected=names.filter(x=>context.classes?.some(c=>q.includes(normalize(c.name))&&x.class===c.name));
+      const list=selected.length?selected:names; const limit=detailLimit(q,list.length,80); return `**فهرست دانش‌آموزان (${list.length} نفر)**\n`+list.slice(0,limit).map((x,i)=>`${i+1}. ${x.student} — ${x.class}`).join('\n')+(list.length>limit?`\n\n${limit} مورد از ${list.length} مورد نمایش داده شد.`:'');
+    }
+    const classNames = [...new Set((context.classes||[]).map(x=>String(x.name||'')).filter(Boolean).concat(students.map(x=>String(x.class||'')).filter(Boolean)))];
+    let selected = classNames.filter(name => q.includes(normalize(name)));
+    if (!selected.length && /هر کلاس|به تفکیک کلاس|همه کلاس|همهٔ کلاس/.test(q)) selected=classNames;
+    if (!selected.length && /کلاس|پایه/.test(q)) {
+      const gradeWords = ['اول', 'دوم', 'سوم', 'چهارم', 'پنجم', 'ششم', 'هفتم', 'هشتم', 'نهم', 'دهم', 'یازدهم', 'دوازدهم'];
+      const grade = gradeWords.find(word => q.includes(normalize(word)));
+      if (grade) selected = classNames.filter(name => normalize(name).includes(normalize(grade)));
+    }
+    if (!selected.length) return null;
+    const groups = selected.map(name => {
+      const rows = students.filter(x => x.class === name);
+      return { name, rows, assessed: rows.reduce((a,x) => a + number(x.assessed),0), paid: rows.reduce((a,x) => a + number(x.paid),0), remaining: rows.reduce((a,x) => a + number(x.remaining),0), overdue: rows.reduce((a,x) => a + number(x.overdue),0) };
+    });
+    const lines = ['**آمار ثبت‌شده به تفکیک کلاس**', ...groups.map(g => `${g.name}: ${g.rows.length} دانش‌آموز؛ مطالبه ${money(g.assessed)}؛ دریافتی ${money(g.paid)}؛ مانده ${money(g.remaining)}؛ معوق ${money(g.overdue)}`)];
+    if (/اسامی|نام دانش|چه کسانی|فهرست/.test(q)) groups.forEach(g => lines.push(`**دانش‌آموزان ${g.name}:**`, ...g.rows.map(x => `• ${x.student} — مانده ${money(x.remaining)}`)));
+    return lines.join('\n');
+  }
+
+  function transactionsAnswer(q, context) {
+    const wantsExpenses = /هزینه|خرج|مخارج|مصرف|حقوق|دستمزد/.test(q);
+    const wantsIncome = /درآمد|دریافت|واریز|شهریه|پرداخت/.test(q);
+    const both = !wantsExpenses && !wantsIncome;
+    const sources = [];
+    if (wantsExpenses || both) (context.expenses || []).forEach(x => sources.push({ type: 'هزینه', date: x.date, amount: x.amount, category: x.category, detail: x.employee ? 'کارمند: ' + x.employee : '' }));
+    if (wantsIncome || both) (context.payments || []).forEach(x => sources.push({ type: x.refund ? 'عودت' : 'دریافت', date: x.date, amount: x.amount, category: x.category, detail: [x.student, x.class, x.method].filter(Boolean).join(' — ') }));
+    let rows = sources.filter(x => matchingPeriod(x.date, q));
+    const cats = [...new Set(rows.map(x => x.category).filter(Boolean))];
+    const cat = cats.find(x => q.includes(normalize(x)));
+    if (cat) rows = rows.filter(x => x.category === cat);
+    const methods = ['نقد', 'واریز به حساب', 'کارت به کارت', 'کارت خوان'];
+    const method = methods.find(x => q.includes(normalize(x)));
+    if (method) rows = rows.filter(x => normalize(x.detail).includes(normalize(method)));
+    const classNames=[...(context.classes||[]).map(x=>x.name||''),...((context.students||[]).map(x=>x.class||''))].filter(Boolean);
+    const className=classNames.find(name=>q.includes(normalize(name)));
+    if(className) rows=rows.filter(x=>normalize(x.detail).includes(normalize(className)));
+    if (!rows.length) return null;
+    const total = rows.reduce((a,x) => a + (x.type==='عودت'?-number(x.amount):number(x.amount)),0);
+    const title = wantsExpenses ? 'هزینه‌های ثبت‌شده' : wantsIncome ? 'دریافت‌های ثبت‌شده' : 'تراکنش‌های ثبت‌شده';
+    const lines = [`**${title}**`, `تعداد موارد منطبق: ${rows.length} | جمع مبالغ ثبت‌شده: ${money(total)}`];
+    const limit = detailLimit(q, rows.length, 30);
+    rows.slice(-limit).reverse().forEach(x => lines.push(`• ${x.date || 'بدون تاریخ'} — ${x.type} — ${x.category || 'سایر'} — ${money(x.amount)}${x.detail ? ' — ' + x.detail : ''}`));
+    if (rows.length > limit) lines.push(`${limit} مورد اخیر از ${rows.length} مورد نمایش داده شد؛ برای دریافت همهٔ موارد بنویسید «فهرست کامل تراکنش‌ها».`);
+    return lines.join('\n');
+  }
+
+
+  // ===== Reminder / forecast / payroll intelligence (added in 1.9.8) =====
+  // Exact Jalali day serial: differences between two serials are real day counts.
+  function jSerial(value) {
+    const m = toAscii(value || '').replace(/-/g, '/').split('/').map(Number);
+    if (m.length < 3 || !m[0] || !m[1] || !m[2]) return null;
+    const y = m[0] + 1595;
+    return -355668 + 365 * y + Math.floor(y / 33) * 8 + Math.floor(((y % 33) + 3) / 4) + m[2] + (m[1] < 7 ? (m[1] - 1) * 31 : (m[1] - 7) * 30 + 186);
+  }
+
+  function installmentRows(ctx) {
+    const rows = [];
+    (ctx.students || []).forEach(st => (st.dues || []).forEach(d => (d.installments || []).forEach(i => {
+      const remaining = number(i.remaining), due = toAscii(i.due || '').replace(/-/g, '/'), serial = jSerial(due);
+      if (remaining > 0 && serial != null) rows.push({ student: st.student || 'بدون نام', class: st.class || '', category: d.category || 'شهریه', label: i.label || '', remaining, due, serial });
+    })));
+    return rows;
+  }
+
+  function daysWindow(q) {
+    const n = q.match(/(\d+)\s*(?:روز|روزه)/);
+    if (n) return { days: Math.min(366, Number(n[1])), label: `${faCount(Number(n[1]))} روز آینده` };
+    if (/امروز/.test(q)) return { days: 0, label: 'امروز' };
+    if (/فردا/.test(q)) return { days: 1, label: 'تا فردا' };
+    if (/دو هفته|۲ هفته|2 هفته/.test(q)) return { days: 14, label: 'دو هفتهٔ آینده' };
+    if (/هفته/.test(q)) return { days: 7, label: 'هفتهٔ آینده' };
+    if (/ماه/.test(q)) return { days: 30, label: 'ماه آینده (۳۰ روز)' };
+    return { days: 14, label: 'دو هفتهٔ آینده' };
+  }
+
+  function dueSoonAnswer(q, ctx) {
+    const today = jSerial(ctx.today);
+    if (today == null) return 'تاریخ امروز در زمینهٔ دستیار موجود نیست؛ برنامه را به‌روزرسانی کنید تا اقساط نزدیک سررسید قابل محاسبه شود.';
+    const w = daysWindow(q);
+    const rows = installmentRows(ctx).filter(r => r.serial >= today && r.serial <= today + w.days).sort((a, b) => a.serial - b.serial);
+    if (!rows.length) return `**اقساط ${w.label}**\nقسط پرداخت‌نشده‌ای با سررسید در این بازه ثبت نشده است.`;
+    const total = rows.reduce((a, r) => a + r.remaining, 0), people = new Set(rows.map(r => r.student)).size;
+    const limit = detailLimit(q, rows.length, 25);
+    const lines = [`**اقساط پرداخت‌نشدهٔ ${w.label}**`, `تعداد قسط: ${faCount(rows.length)} | تعداد دانش‌آموز: ${faCount(people)} | جمع مبلغ: ${money(total)}`];
+    rows.slice(0, limit).forEach(r => { const left = r.serial - today; lines.push(`• ${r.student}${r.class ? ' (' + r.class + ')' : ''} — ${r.label || r.category} — ${money(r.remaining)} — سررسید ${r.due} (${left === 0 ? 'امروز' : faCount(left) + ' روز دیگر'})`); });
+    if (rows.length > limit) lines.push(`${faCount(limit)} مورد از ${faCount(rows.length)} مورد نمایش داده شد؛ برای فهرست بیشتر بنویسید «فهرست کامل اقساط نزدیک سررسید».`);
+    lines.push('برای یادآوری به اولیا از بخش «پیام به اولیا» استفاده کنید.');
+    return lines.join('\n');
+  }
+
+  function agingAnswer(q, ctx) {
+    const today = jSerial(ctx.today);
+    if (today == null) return 'تاریخ امروز در زمینهٔ دستیار موجود نیست؛ برنامه را به‌روزرسانی کنید تا سن بدهی قابل محاسبه شود.';
+    const late = installmentRows(ctx).filter(r => r.serial < today).map(r => ({ ...r, late: today - r.serial }));
+    if (!late.length) return '**سن بدهی‌های معوق**\nقسط معوقی (با سررسید گذشته) در داده‌ها ثبت نشده است.';
+    const buckets = [['۱ تا ۳۰ روز', 1, 30], ['۳۱ تا ۶۰ روز', 31, 60], ['۶۱ تا ۹۰ روز', 61, 90], ['بیش از ۹۰ روز', 91, 1e9]];
+    const total = late.reduce((a, r) => a + r.remaining, 0);
+    const lines = ['**سن بدهی‌های معوق (از روز سررسید)**', `کل معوق: ${money(total)} در ${faCount(late.length)} قسط`];
+    buckets.forEach(([name, lo, hi]) => { const g = late.filter(r => r.late >= lo && r.late <= hi), sum = g.reduce((a, r) => a + r.remaining, 0); lines.push(`• ${name}: ${faCount(g.length)} قسط — ${money(sum)} (${percent(sum, total)})`); });
+    const worst = late.slice().sort((a, b) => b.late - a.late).slice(0, detailLimit(q, late.length, 5));
+    lines.push('**قدیمی‌ترین اقساط معوق**', ...worst.map(r => `• ${r.student} — ${money(r.remaining)} — ${faCount(r.late)} روز تأخیر (سررسید ${r.due})`));
+    return lines.join('\n');
+  }
+
+  function forecastAnswer(q, ctx) {
+    const today = jSerial(ctx.today);
+    if (today == null) return 'تاریخ امروز در زمینهٔ دستیار موجود نیست؛ برنامه را به‌روزرسانی کنید تا پیش‌بینی وصول قابل محاسبه شود.';
+    const rows = installmentRows(ctx), overdue = rows.filter(r => r.serial < today);
+    const map = new Map();
+    rows.filter(r => r.serial >= today).forEach(r => { const key = r.due.split('/').slice(0, 2).map(x => x.padStart(2, '0')).join('/'); const it = map.get(key) || { count: 0, sum: 0 }; it.count++; it.sum += r.remaining; map.set(key, it); });
+    const months = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 6);
+    const lines = ['**پیش‌بینی وصول بر پایهٔ سررسید اقساط ثبت‌شده**', 'این اعداد «مبلغ سررسیدشونده» است، نه تضمین وصول؛ پرداخت واقعی ممکن است دیرتر یا کمتر باشد.'];
+    if (overdue.length) lines.push(`• معوق تا امروز: ${faCount(overdue.length)} قسط — ${money(overdue.reduce((a, r) => a + r.remaining, 0))}`);
+    if (!months.length) lines.push('قسط پرداخت‌نشدهٔ آینده‌ای ثبت نشده است.');
+    months.forEach(([key, it]) => lines.push(`• ${monthName(key)}: ${faCount(it.count)} قسط — ${money(it.sum)}`));
+    return lines.join('\n');
+  }
+
+  function payrollRows(ctx) { return Array.isArray(ctx.payroll) ? ctx.payroll : []; }
+
+  function payrollMonthAnswer(q, ctx) {
+    const rows = payrollRows(ctx);
+    if (!rows.length) return null;
+    const mi = MONTHS.findIndex(m => q.includes(normalize(m)));
+    const year = (q.match(/(?:^|\D)((?:13|14)\d{2})(?:\D|$)/) || [])[1];
+    let pick = rows.filter(r => (mi < 0 || number(r.month) === mi + 1) && (!year || String(r.year) === year));
+    if (mi < 0 && !year) { const last = rows.slice().sort((a, b) => number(a.year) * 13 + number(a.month) - (number(b.year) * 13 + number(b.month))).pop(); pick = rows.filter(r => r.year === last.year && r.month === last.month); }
+    if (!pick.length) return 'فیش حقوقی ثبت‌شده‌ای برای این ماه پیدا نشد.';
+    const g = pick.reduce((a, r) => a + number(r.gross), 0), n = pick.reduce((a, r) => a + number(r.net), 0), paid = pick.filter(r => r.status === 'paid').length;
+    const head = pick[0], title = monthName(`${head.year}/${head.month}`);
+    const lines = [`**فیش‌های حقوقی ${title}**`, `تعداد فیش: ${faCount(pick.length)} (پرداخت‌شده: ${faCount(paid)}، منتظر پرداخت: ${faCount(pick.length - paid)})`, `جمع ناخالص: ${money(g)} | جمع خالص قابل پرداخت: ${money(n)}`];
+    pick.slice(0, detailLimit(q, pick.length, 25)).forEach(r => lines.push(`• ${r.employee || 'کارمند'} — خالص ${money(r.net)} — ${r.status === 'paid' ? 'پرداخت‌شده' : 'منتظر پرداخت'}`));
+    return lines.join('\n');
+  }
+
+  function pendingAnswer(ctx) {
+    const rows = Array.isArray(ctx.pending) ? ctx.pending : [];
+    if (!rows.length) return '**کارتابل هزینه‌ها**\nسندی در انتظار تأیید پرداخت نیست.';
+    const total = rows.reduce((a, r) => a + number(r.amount), 0);
+    return ['**کارتابل هزینه‌ها (منتظر تأیید پرداخت)**', `تعداد: ${faCount(rows.length)} | جمع مبلغ: ${money(total)}`, ...rows.slice(0, 30).map(r => `• ${r.date || 'بدون تاریخ'} — ${r.title || 'هزینه'} — ${money(r.amount)}`), 'تأیید پرداخت فقط در نسخهٔ ویندوز انجام می‌شود.'].join('\n');
+  }
+
+  // Typos: names within one edit (two for long tokens) still match.
+  function editDistance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i]; let best = i;
+      for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); best = Math.min(best, cur[j]); }
+      if (best > max) return max + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  function fuzzyPeople(q, records, key) {
+    const terms = q.split(' ').filter(x => x.length >= 5 && !STOP.has(x));
+    if (!terms.length) return [];
+    return (records || []).filter(r => {
+      const tokens = normalize(r && r[key]).split(' ').filter(t => t.length >= 3);
+      if (tokens.length < 2) return false;
+      const hits = tokens.filter(tok => terms.some(term => tok === term || (tok.length >= 5 && editDistance(tok, term, 1) <= 1)));
+      return hits.length >= 2 && hits.length === tokens.length;
+    });
+  }
+
+  // Follow-up questions ("بدهی‌اش چقدر است؟") reuse the last person mentioned earlier in the chat.
+  function lastPersonFromHistory(history, currentQ, ctx) {
+    const items = Array.isArray(history) ? history.slice().reverse() : [];
+    for (const m of items) {
+      if (!m || m.role !== 'user' || !m.text) continue;
+      const hq = normalize(m.text);
+      if (!hq || hq === currentQ) continue;
+      const st = personMatches(hq, ctx.students || [], 'student');
+      if (st.length === 1) return st[0].student;
+      const sf = personMatches(hq, ctx.staff || [], 'name');
+      if (sf.length === 1) return sf[0].name;
+    }
+    return '';
+  }
+
+  const FOLLOW_UP = /(?:^| )(?:ایشان|او|اون|اونو|همین (?:دانش آموز|کارمند|نفر|بچه|معلم)|بدهی ?اش|بدهیش|اقساط ?ش|اقساطش|قسط ?هاش|پرداخت ?هاش|پرداختیش|حقوق ?ش|حقوقش)(?: |$)/;
+
+  function capabilities() {
+    return 'من دستیار هوشمند مدرسه‌یار هستم و بدون اینترنت از روی اطلاعات ثبت‌شده پاسخ می‌دهم. نمونه کارهایی که بلدم:\n• پروندهٔ مالی هر دانش‌آموز و اقساطش («بدهی علی رضایی»)\n• اقساط نزدیک سررسید («اقساط این هفته»، «۱۰ روز آینده»)\n• سن بدهی‌های معوق («تحلیل معوقات»)\n• پیش‌بینی وصول ماه‌های آینده\n• بدهی هر کلاس، بیشترین بدهکاران، روند درآمد و هزینه\n• فیش حقوقی هر کارمند در هر ماه («فیش آذر مریم حسینی»)، اطلاعات شخصی و شغلی کارکنان\n• فهرست دانش‌آموزان هر کلاس، تعداد کلاس‌ها و دانش‌آموزان حذف‌شده\n• جمع هزینه‌ها و دریافتی‌های یک ماه («هزینه‌های آبان»، «ماه جاری»)، گزارش هر سرفصل و شهریهٔ هر کلاس\n• موجودی و وضعیت هر حساب بانکی یا صندوق\n• راهنمای کار با برنامه: ثبت و ویرایش، پشتیبان‌گیری، بازیابی، خام کردن، فعال‌سازی، ارتباط با پشتیبان و رفع مشکلات («چطور پشتیبان بگیرم؟»)\n• کارتابل هزینه‌های منتظر تأیید\nپرسش بعدی را می‌توانید کوتاه بپرسید؛ مثلاً «بدهی‌اش چقدر است؟» برای همان فرد قبلی.';
+  }
+
+  // ===== Query engine: filters (class, gender, payment status, amount, nth installment, phone) + aggregation =====
+  const WORD_NUM = { یک: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6, هفت: 7, هشت: 8, نه: 9, ده: 10, پانزده: 15, بیست: 20, سی: 30, چهل: 40, پنجاه: 50, شصت: 60, هفتاد: 70, هشتاد: 80, نود: 90, صد: 100, دویست: 200, سیصد: 300, پانصد: 500 };
+  const ORDINALS = { اول: 1, دوم: 2, سوم: 3, چهارم: 4, پنجم: 5, ششم: 6, هفتم: 7, هشتم: 8, نهم: 9, دهم: 10, یکم: 1 };
+
+  function prepQuestion(question) { return normalize(toAscii(question).replace(/(\d)[,٬](?=\d{3}(?:\D|$))/g, '$1')); }
+
+  function parseAmount(q) {
+    const word = Object.keys(WORD_NUM).join('|');
+    const m = q.match(new RegExp('(بالای|بیش از|بیشتر از|بیشتر|بزرگتر از|حداقل|زیر|کمتر از|کمتر|حداکثر)\\s*(\\d+(?:\\.\\d+)?|' + word + ')\\s*(میلیارد|میلیون|هزار)?\\s*(تومان|ریال)?'));
+    if (!m) return null;
+    const base = /^\d/.test(m[2]) ? Number(m[2]) : WORD_NUM[m[2]];
+    const mult = { میلیارد: 1e9, میلیون: 1e6, هزار: 1e3 }[m[3]] || 1;
+    if (!m[3] && !m[4] && base < 10000) return null; // "بالای ۵" is not an amount
+    const unit = m[4] === 'تومان' ? 10 : 1;
+    const gt = /بالای|بیش|بیشتر|بزرگتر|حداقل/.test(m[1]);
+    return { op: gt ? 'gt' : 'lt', value: base * mult * unit, text: m[0], inclusive: /حداقل|حداکثر/.test(m[1]), toman: m[4] === 'تومان' };
+  }
+
+  function classFilterOf(q, ctx) {
+    const names = [...new Set((ctx.students || []).map(x => x.class).filter(Boolean))];
+    if (!names.length) return null;
+    const words = new Set(q.split(' '));
+    const toks = n => normalize(n).split(' ').filter(x => x && x !== '-');
+    let hit = names.filter(n => { const t = toks(n); return t.length > 1 && t.every(x => words.has(x)); });
+    if (hit.length) return { label: hit.join('، '), match: c => hit.includes(c) };
+    const grades = [...new Set(names.map(n => n.split(' - ')[0]))];
+    hit = grades.filter(g => { const t = toks(g); return t.length && t.every(x => words.has(x)); });
+    if (!hit.length) {
+      const ord = Object.keys(ORDINALS).find(o => new RegExp('(?:پایه|کلاس) ' + o + '(?: |$)').test(q));
+      if (ord) hit = grades.filter(g => toks(g).includes(ord));
+    }
+    const num = q.match(/کلاس (\d+)(?: |$)/);
+    if (hit.length) return { label: hit.join('، '), match: c => hit.includes(c.split(' - ')[0]) && (!num || toks(c).includes(num[1])) };
+    if (num) return { label: 'کلاس ' + faCount(num[1]), match: c => toks(c).includes(num[1]) && toks(c).includes('کلاس') };
+    return null;
+  }
+
+  function parseStudentQuery(q, ctx) {
+    const f = { filters: [], pred: [] };
+    const amt = parseAmount(q);
+    const cf = classFilterOf(q, ctx);
+    if (cf) { f.filters.push('کلاس: ' + cf.label); f.pred.push(x => cf.match(x.class || '')); }
+    if (/(?:^| )(?:دختر|دختران|دخترها|خانم)(?: |$)/.test(q)) { f.filters.push('دختر'); f.pred.push(x => normalize(x.gender) === 'زن'); f.gender = true; }
+    else if (/(?:^| )(?:پسر|پسران|پسرها|آقا)(?: |$)/.test(q)) { f.filters.push('پسر'); f.pred.push(x => normalize(x.gender) === 'مرد'); f.gender = true; }
+    const ordMatch = q.match(/(?:قسط (اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|\d+)|(اول|دوم|سوم|چهارم|پنجم|ششم|هفتم)(?:ین)? قسط)/);
+    if (ordMatch && /نپرداخت|نداده|پرداخت نکرده|نکرده|بدهکار|مانده|باقی/.test(q)) {
+      const raw = ordMatch[1] || ordMatch[2], idx = (/^\d+$/.test(raw) ? Number(raw) : ORDINALS[raw]) - 1;
+      f.filters.push('قسط ' + faCount(idx + 1) + ' پرداخت‌نشده');
+      f.pred.push(x => (x.dues || []).some(d => d.installments && d.installments[idx] && number(d.installments[idx].remaining) > 0));
+      f.inst = true;
+    } else if (/بدون بدهی|بدهی ندار|بی ?بدهی|تسویه|کامل پرداخت|همه شهریه را داده|تمام شهریه|کامل داده|شهریه را کامل/.test(q)) {
+      f.filters.push('تسویه‌شده'); f.pred.push(x => number(x.assessed) > 0 && number(x.remaining) <= 0); f.status = 'settled';
+    } else if (/هیچ پرداختی|پرداختی نداشته|هنوز.*(?:نپرداخته|نداده)|هیچی نداده|بدون پرداخت|هیچ مبلغی/.test(q)) {
+      f.filters.push('بدون هیچ پرداختی'); f.pred.push(x => number(x.assessed) > 0 && number(x.paid) <= 0); f.status = 'nopay';
+    } else if (/نصف|نیمی از|بخشی از|قسمتی از|بخشی/.test(q) && /داده|پرداخت/.test(q)) {
+      f.filters.push('پرداخت جزئی'); f.pred.push(x => number(x.paid) > 0 && number(x.remaining) > 0); f.status = 'partial';
+    }
+    if (/معوق|سررسید گذشته|عقب افتاده|تاخیر|تأخیر|دیرکرد/.test(q)) { f.filters.push('دارای مبلغ معوق'); f.pred.push(x => number(x.overdue) > 0); f.overdue = true; }
+    if (/بدهکار|بدهی دار|مانده دار|بدهکارند/.test(q) && !f.status && !f.inst) { f.filters.push('دارای بدهی'); f.pred.push(x => number(x.remaining) > 0); f.debtor = true; }
+    if (/(?:بدون|بی|نداشتن|ندارند|ندارد|ثبت نشده).*(?:شماره|موبایل|تلفن|همراه)|(?:شماره|موبایل|تلفن).*(?:ندارند|ندارد|ثبت نشده)/.test(q)) {
+      f.filters.push('بدون شمارهٔ همراه ولی'); f.pred.push(x => x.hasPhone === false); f.phone = true;
+    }
+    if (amt) {
+      const useOverdue = f.overdue && !/مانده|بدهی کل/.test(q);
+      const usePaid = /پرداختی|پرداخت کرده|داده اند|دریافتی/.test(q);
+      const key = usePaid ? 'paid' : useOverdue ? 'overdue' : 'remaining';
+      const word = { paid: 'پرداختی', overdue: 'معوق', remaining: 'مانده' }[key];
+      f.filters.push(word + (amt.op === 'gt' ? ' بیشتر از ' : ' کمتر از ') + money(amt.value));
+      f.pred.push(x => amt.op === 'gt' ? (amt.inclusive ? number(x[key]) >= amt.value : number(x[key]) > amt.value) : (amt.inclusive ? number(x[key]) <= amt.value : number(x[key]) < amt.value && number(x[key]) > 0));
+      f.amount = amt;
+    }
+    if ((/کمترین|پایین ترین|بیشترین|بالاترین|بدهکارترین/.test(q)) && !f.status && !f.debtor && !f.inst && /بدهی|بدهکار|مانده/.test(q)) { f.filters.push('دارای بدهی'); f.pred.push(x => number(x.remaining) > 0); f.debtor = true; }
+    f.cue = f.filters.length > 0;
+    // aggregation & ordering
+    f.agg = /میانگین|متوسط/.test(q) ? 'avg' : /چند نفر|چند تا|چندتا|تعداد|چند دانش آموز|چند بدهکار/.test(q) ? 'count' : /(?:^| )(?:جمع|مجموع)(?: |$)|کل (?:بدهی|مانده|مطالبات|معوق)|چقدر (?:بدهکار|بدهی|مانده)/.test(q) && !/فهرست|لیست|اسامی|کدام|کی ها|چه کسانی|کیا/.test(q) ? 'sum' : 'list';
+    f.low = /کمترین|پایین ترین|کم بدهی ترین/.test(q);
+    f.high = /بیشترین|بالاترین|بدهکارترین|پربدهی|بیشتر بدهکار/.test(q);
+    const am = amt ? q.replace(amt.text, ' ') : q;
+    const tn = am.match(/(?:^| )(\d{1,3})\s*(?:نفر\s*)?(?:از\s*)?(?:بدهکار(?:ان|ها)?|دانش آموز(?:ان)?|نفر)?\s*(?:اول|برتر|بیشترین|کمترین|بالا|آخر)(?: |$)/) || am.match(/(?:اولین|بیشترین|کمترین|برترین|آخرین)\s*(\d{1,3})\s*(?:نفر|بدهکار|دانش آموز)/) || am.match(/(?:بدهکار|دانش آموز)(?:ان|ها)?\s*(?:اول|برتر)\s*(\d{1,3})(?: |$)/);
+    f.top = tn ? Number(tn[1]) : (f.high || f.low ? 1 : 0);
+    f.sortKey = /پرداخت(?:ی)? (?:بیشتر|بالا)|بیشترین پرداخت|بیشترین دریافت/.test(q) ? 'paid' : f.overdue && !/مانده/.test(q) ? 'overdue' : 'remaining';
+    return f;
+  }
+
+  function isStudentSetQuestion(q, f) {
+    if (/فیش|کارمند|معلم|پرسنل|کارکنان|حقوق/.test(q) && !/دانش آموز|بدهکار/.test(q)) return false;
+    const subject = /دانش آموز|بدهکار|کسانی|کسایی|نفر|ولی|اولیا|بچه|پسر|دختر|شهریه|بدهی|قسط/.test(q);
+    if (!subject) return false;
+    if (f.gender && f.filters.length === 1 && f.agg === 'list' && !/لیست|فهرست|اسامی|کدام|نام/.test(q)) return false; // legacy gender statistics handle this
+    return f.cue || f.top > 0 || f.agg !== 'list' && /بدهی|شهریه|مانده|پرداخت|نفر/.test(q) && /میانگین|متوسط|جمع|مجموع|کل|بیشترین|کمترین/.test(q);
+  }
+
+  function studentSetAnswer(q, ctx, question) {
+    const f = parseStudentQuery(q, ctx);
+    if (!isStudentSetQuestion(q, f)) return null;
+    const all = Array.isArray(ctx.students) ? ctx.students : [];
+    if (f.phone && !all.some(x => x.hasPhone === false || x.hasPhone === true)) return 'وضعیت شمارهٔ همراه ولی در داده‌های این نسخه موجود نیست؛ برنامه را به‌روزرسانی کنید.';
+    let rows = all.filter(x => f.pred.every(p => p(x)));
+    const title = '**دانش‌آموزان' + (f.filters.length ? ' — ' + f.filters.join(' — ') : '') + '**';
+    const sum = k => rows.reduce((a, x) => a + number(x[k]), 0);
+    if (!rows.length) return `${title}\nدانش‌آموزی با این شرایط پیدا نشد.${f.amount ? '\n(مبلغ‌ها بر حسب ریال سنجیده شد' + (f.amount.toman ? '؛ تومان به ریال تبدیل شد' : '؛ اگر مقصودتان تومان است بنویسید «تومان»') + '.)' : ''}`;
+    const lines = [title];
+    if (f.agg === 'count') {
+      lines.push(`تعداد: ${faCount(rows.length)} نفر از ${faCount(all.length)} دانش‌آموز (${percent(rows.length, all.length)})`);
+      if (!f.phone) lines.push(`جمع مانده: ${money(sum('remaining'))}`);
+    } else if (f.agg === 'avg') {
+      lines.push(`تعداد: ${faCount(rows.length)} نفر`, `میانگین مانده: ${money(sum('remaining') / rows.length)}`, `میانگین پرداختی: ${money(sum('paid') / rows.length)}`, `میانگین مطالبه: ${money(sum('assessed') / rows.length)}`);
+    } else if (f.agg === 'sum') {
+      lines.push(`تعداد: ${faCount(rows.length)} نفر`, `جمع مطالبه: ${money(sum('assessed'))}`, `جمع پرداختی: ${money(sum('paid'))}`, `جمع مانده: ${money(sum('remaining'))}`, `جمع معوق: ${money(sum('overdue'))}`);
+    }
+    if (f.agg === 'list' || f.top > 0 || /لیست|فهرست|اسامی|کدام|چه کسانی|کیا/.test(q)) {
+      const dir = f.low ? 1 : -1;
+      rows = rows.slice().sort((a, b) => dir * (number(a[f.sortKey]) - number(b[f.sortKey])) || String(a.student).localeCompare(String(b.student), 'fa'));
+      const limit = f.top > 0 ? Math.min(f.top, 100) : detailLimit(question, rows.length, 25);
+      if (f.agg === 'list') lines.push(`تعداد: ${faCount(rows.length)} نفر${f.phone ? '' : ' | جمع مانده: ' + money(sum('remaining')) + ' | جمع معوق: ' + money(sum('overdue'))}`);
+      rows.slice(0, limit).forEach((x, i) => lines.push(`${i + 1}. ${x.student} (${x.class || '—'})` + (f.phone ? '' : `: مانده ${money(x.remaining)}${number(x.overdue) > 0 ? '، معوق ' + money(x.overdue) : ''}`)));
+      if (rows.length > limit && !(f.top > 0)) lines.push(`${faCount(limit)} مورد از ${faCount(rows.length)} مورد نمایش داده شد؛ برای فهرست کامل بنویسید «فهرست کامل ${f.filters[0] || 'دانش‌آموزان'}».`);
+    }
+    if (f.amount) lines.push('(مبلغ‌ها بر حسب ریال سنجیده شد' + (f.amount.toman ? '؛ تومان به ریال تبدیل شد' : '؛ اگر مقصودتان تومان است بنویسید «تومان»') + '.)');
+    return lines.join('\n');
+  }
+
+  function classCompareAnswer(q, ctx) {
+    if (!/کدام کلاس|مقایسه کلاس|رتبه ?بندی کلاس|کلاس ها (?:از نظر|بر اساس)|بهترین کلاس|بدترین کلاس|وضعیت (?:هر )?کلاس ها|به تفکیک کلاس|کلاس ها را مقایسه|بدهکارترین کلاس/.test(q)) return null;
+    const rows = new Map();
+    (ctx.students || []).forEach(x => { const k = x.class || 'بدون کلاس'; const r = rows.get(k) || { name: k, n: 0, assessed: 0, paid: 0, remaining: 0, overdue: 0 }; r.n++; r.assessed += number(x.assessed); r.paid += number(x.paid); r.remaining += number(x.remaining); r.overdue += number(x.overdue); rows.set(k, r); });
+    const list = [...rows.values()];
+    if (!list.length) return 'هنوز دانش‌آموزی برای مقایسهٔ کلاس‌ها ثبت نشده است.';
+    const byRate = /وصول|درصد|پرداخت|بهترین/.test(q) && !/بیشترین بدهی|بدترین|بدهکارترین/.test(q);
+    const rate = r => r.assessed > 0 ? r.paid / r.assessed : 0;
+    const asc = /کمترین|بدترین/.test(q) && byRate;
+    list.sort((a, b) => byRate ? (asc ? rate(a) - rate(b) : rate(b) - rate(a)) : /کمترین بدهی/.test(q) ? a.remaining - b.remaining : b.remaining - a.remaining);
+    const top = list[0];
+    const head = byRate ? `بالاترین درصد وصول: «${top.name}» با ${percent(top.paid, top.assessed)}` : `بیشترین ماندهٔ بدهی: «${top.name}» با ${money(top.remaining)}`;
+    return ['**مقایسهٔ کلاس‌ها**', head, 'توجه: معوق فقط بخش دارای سررسید گذشته است.', ...list.map((r, i) => `${i + 1}. ${r.name}: ${faCount(r.n)} نفر | مطالبه ${money(r.assessed)} | پرداختی ${money(r.paid)} (${percent(r.paid, r.assessed)}) | مانده ${money(r.remaining)} | معوق ${money(r.overdue)}`)].join('\n');
+  }
+
+  function accountsAnswer(q, ctx) {
+    if (!/موجودی|مانده حساب|صندوق|بانک|حساب ها|نقدینگی|چقدر پول|تراز حساب/.test(q) || /شهریه|دانش آموز|بدهی|بدهکار/.test(q)) return null;
+    const acc = Array.isArray(ctx.accounts) ? ctx.accounts : null;
+    if (!acc) return 'موجودی حساب‌ها در داده‌های این نسخه موجود نیست؛ برنامه را به‌روزرسانی کنید.';
+    let pick = acc;
+    if (/صندوق|نقد/.test(q)) pick = acc.filter(a => a.type === 'cash' || normalize(a.name).includes('صندوق'));
+    else if (/بانک|کارت/.test(q)) pick = acc.filter(a => a.type === 'bank' || normalize(a.name).includes('بانک'));
+    if (!pick.length) pick = acc;
+    const total = pick.reduce((a, x) => a + number(x.balance), 0);
+    return ['**موجودی حساب‌ها**', ...pick.map(a => `• ${a.name}: ${money(a.balance)}`), `جمع: ${money(total)}`].join('\n');
+  }
+
+  function staffSetAnswer(q, ctx) {
+    const staff = Array.isArray(ctx.staff) ? ctx.staff : [];
+    if (!staff.length) return null;
+    if (/فیش|ماه|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|بهمن|اسفند/.test(q)) return null;
+    const cue = /(?:جمع|مجموع|میانگین|متوسط|بیشترین|کمترین|بالاترین|پایین ترین|فهرست|لیست|چند|تعداد|کدام).*(?:حقوق|کارمند|کارکنان|معلم|پرسنل|مدیر|خدمت)|حقوق پایه|(?:معلم|معلمان|مدیر|خدمتگزار|کارمندان|کارکنان) (?:ها )?(?:کیست|کیا|کی ها)/.test(q);
+    if (!cue) return null;
+    const positions = [...new Set(staff.map(x => normalize(x.position)).filter(Boolean))];
+    const posHit = positions.filter(p => q.split(' ').some(w => w.length >= 3 && (p.startsWith(w) || w.startsWith(p))));
+    let rows = staff.filter(x => /غیر ?فعال|همه/.test(q) || x.active !== false);
+    if (posHit.length) rows = rows.filter(x => posHit.includes(normalize(x.position)));
+    if (!rows.length) return 'کارمندی با این شرایط ثبت نشده است.';
+    const sal = rows.map(x => number(x.baseSalary)), sum = sal.reduce((a, b) => a + b, 0);
+    const lines = [`**کارکنان${posHit.length ? ' — سمت ' + posHit.join('، ') : ''}**`, `تعداد: ${faCount(rows.length)} نفر`];
+    if (/حقوق|میانگین|جمع|مجموع|بیشترین|کمترین|بالاترین/.test(q)) {
+      lines.push(`جمع حقوق پایه: ${money(sum)}`, `میانگین حقوق پایه: ${money(sum / rows.length)}`);
+      const hi = rows.slice().sort((a, b) => number(b.baseSalary) - number(a.baseSalary));
+      lines.push(`بیشترین حقوق پایه: ${hi[0].name} (${money(hi[0].baseSalary)})`, `کمترین حقوق پایه: ${hi[hi.length - 1].name} (${money(hi[hi.length - 1].baseSalary)})`);
+    }
+    rows.slice(0, 40).forEach((x, i) => lines.push(`${i + 1}. ${x.name} — ${x.position || 'سمت ثبت نشده'}${x.active === false ? ' (غیرفعال)' : ''} — حقوق پایه ${money(x.baseSalary)}`));
+    return lines.join('\n');
+  }
+
+  function healthAnswer(q, ctx) {
+    const s = ctx.summary || {}, assessed = number(s.totalAssessed), collected = number(s.totalCollected), out = number(s.totalOutstanding), od = number(s.totalOverdue), exp = number(s.totalExpenses);
+    const acc = Array.isArray(ctx.accounts) ? ctx.accounts.reduce((a, x) => a + number(x.balance), 0) : null;
+    const net = collected - exp, rate = assessed > 0 ? collected / assessed : 0, odShare = out > 0 ? od / out : 0, ratio = collected > 0 ? exp / collected : 0;
+    const lines = ['**ارزیابی وضعیت مالی بر پایهٔ داده‌های ثبت‌شده**',
+      `درصد وصول: ${percent(collected, assessed)} | معوق به کل مانده: ${percent(od, out)} | نسبت هزینه به دریافتی: ${collected > 0 ? percent(exp, collected) : 'قابل محاسبه نیست'}`,
+      `دریافتی ${money(collected)} − هزینه ${money(exp)} = ${net >= 0 ? 'مازاد' : 'کسری'} ${money(Math.abs(net))}`];
+    if (acc != null) lines.push(`موجودی حساب‌ها: ${money(acc)}`);
+    lines.push('**نکات:**');
+    const notes = [];
+    if (assessed > 0 && rate < 0.5) notes.push('کمتر از نیمی از مطالبات وصول شده است؛ پیگیری اقساط در اولویت باشد.');
+    else if (assessed > 0) notes.push('وصول مطالبات در سطح قابل قبول است.');
+    if (out > 0 && odShare > 0.25) notes.push(`${percent(od, out)} از ماندهٔ مطالبات سررسید گذشته است؛ از «اقساط نزدیک سررسید» و «تحلیل معوقات» کمک بگیرید.`);
+    if (net < 0) notes.push('هزینه‌ها از دریافتی‌های ثبت‌شده بیشتر است.');
+    else if (collected > 0 && ratio > 0.8) notes.push('هزینه‌ها بیش از ۸۰٪ دریافتی‌هاست؛ حاشیهٔ مالی کم است.');
+    if (Array.isArray(ctx.pending) && ctx.pending.length) notes.push(`${faCount(ctx.pending.length)} سند در کارتابل منتظر تأیید پرداخت است.`);
+    if (!notes.length) notes.push('نکتهٔ هشداردهنده‌ای در داده‌های فعلی دیده نشد.');
+    notes.forEach(n => lines.push('• ' + n));
+    lines.push('این ارزیابی فقط بر داده‌های واردشده در برنامه تکیه دارد.');
+    return lines.join('\n');
+  }
+
+  function receivablesAnswer(ctx) {
+    const s = ctx.summary || {}, students = ctx.students || [];
+    const debtors = students.filter(x => number(x.remaining) > 0), late = students.filter(x => number(x.overdue) > 0);
+    return ['**مطالبات وصول‌نشده**', `کل مانده: ${money(s.totalOutstanding)} (${percent(number(s.totalOutstanding), number(s.totalAssessed))} از کل مطالبات)`, `از این مبلغ سررسید گذشته (معوق): ${money(s.totalOverdue)}`, `دانش‌آموزان بدهکار: ${faCount(debtors.length)} نفر از ${faCount(students.length)} | دارای معوق: ${faCount(late.length)} نفر`, 'برای جزئیات بنویسید «۵ بدهکار اول»، «تحلیل معوقات» یا «کدام کلاس بیشترین بدهی را دارد؟».'].join('\n');
+  }
+
+  function todoAnswer(ctx) {
+    const lines = ['**اولویت‌های پیشنهادی امروز**'];
+    const today = jSerial(ctx.today), rows = today != null ? installmentRows(ctx) : [];
+    const late = rows.filter(r => r.serial < today), soon = rows.filter(r => r.serial >= today && r.serial <= today + 7);
+    let n = 0;
+    if (late.length) lines.push(`${++n}. ${faCount(new Set(late.map(r => r.student)).size)} دانش‌آموز قسط معوق دارند (جمع ${money(late.reduce((a, r) => a + r.remaining, 0))}) — از «پیام به اولیا» یادآوری بفرستید.`);
+    if (soon.length) lines.push(`${++n}. ${faCount(soon.length)} قسط تا ۷ روز آینده سررسید می‌شود (جمع ${money(soon.reduce((a, r) => a + r.remaining, 0))}).`);
+    if (Array.isArray(ctx.pending) && ctx.pending.length) lines.push(`${++n}. ${faCount(ctx.pending.length)} سند هزینه در کارتابل منتظر تأیید پرداخت است.`);
+    const noPhone = (ctx.students || []).filter(x => x.hasPhone === false).length;
+    if (noPhone) lines.push(`${++n}. برای ${faCount(noPhone)} دانش‌آموز شمارهٔ ولی ثبت نشده و پیام‌رسانی ممکن نیست.`);
+    const top = (ctx.students || []).slice().sort((a, b) => number(b.overdue) - number(a.overdue)).filter(x => number(x.overdue) > 0).slice(0, 3);
+    if (top.length) lines.push(`${++n}. بیشترین معوق: ` + top.map(x => `${x.student} (${money(x.overdue)})`).join('، '));
+    if (!n) lines.push('مورد فوری ثبت نشده است؛ اقساط معوق، سررسید هفتهٔ آینده و کارتابل خالی است.');
+    return lines.join('\n');
+  }
+
+  // Short direct answer for a single student (father, number, class, next installment, debt) before the profile.
+  function studentFocus(student, q) {
+    const ins = [];
+    (student.dues || []).forEach(d => (d.installments || []).forEach(i => { if (number(i.remaining) > 0 && i.due) ins.push({ ...i, category: d.category }); }));
+    ins.sort((a, b) => String(a.due).localeCompare(String(b.due)));
+    if (/قسط بعدی|سررسید بعدی|تاریخ قسط|قسط بعد|کی باید بپردازد|کی سررسید/.test(q)) {
+      const next = ins.find(i => jSerial(i.due) >= jSerial((student.__today || '')) ) || ins[0];
+      return next ? `**پاسخ کوتاه:** قسط بعدی ${student.student}: ${next.label || next.category} به مبلغ ${money(next.remaining)} با سررسید ${next.due}.` : `**پاسخ کوتاه:** برای ${student.student} قسط پرداخت‌نشده‌ای ثبت نشده است.`;
+    }
+    if (/پدر/.test(q) && student.father) return `**پاسخ کوتاه:** نام پدر ${student.student}: ${student.father}.`;
+    if (/شماره دانش|شناسه دانش/.test(q) && student.studentNo) return `**پاسخ کوتاه:** شمارهٔ دانش‌آموزی ${student.student}: ${student.studentNo}.`;
+    if (/(?:چه|کدام) کلاس|کلاس .* چیست|پایه/.test(q) && student.class) return `**پاسخ کوتاه:** ${student.student} در «${student.class}» است.`;
+    if (/چقدر بدهکار|بدهی|مانده/.test(q)) return `**پاسخ کوتاه:** مانده بدهی ${student.student}: ${money(student.remaining)}${number(student.overdue) > 0 ? ' (که ' + money(student.overdue) + ' معوق است)' : ''}.`;
+    return '';
+  }
+
+  function exactPerson(q, records, key) {
+    return (records || []).filter(r => { const toks = normalize(r && r[key]).split(' ').filter(Boolean); return toks.length >= 2 && toks.every(t => q.split(' ').includes(t)); });
+  }
+
+  function bestMatches(q, context) {
+    const docs = [];
+    (context.students || []).forEach(x => docs.push({ kind: 'student', item: x, text: normalize([x.student,x.class,...(x.dues||[]).map(d=>d.category)].join(' ')) }));
+    (context.staff || []).forEach(x => docs.push({ kind: 'staff', item: x, text: normalize([x.name,x.position].join(' ')) }));
+    (context.expenses || []).forEach(x => docs.push({ kind: 'expense', item: x, text: normalize([x.category,x.employee,x.date].join(' ')) }));
+    (context.payments || []).forEach(x => docs.push({ kind: 'payment', item: x, text: normalize([x.category,x.student,x.class,x.method,x.date].join(' ')) }));
+    const terms = q.split(' ').filter(x => x.length >= 3 && !STOP.has(x));
+    if (!terms.length) return [];
+    return docs.map(d => ({ ...d, score: terms.reduce((n,t) => n + (d.text.includes(t) ? (d.text.includes(q) ? 3 : 1) : 0), 0) })).filter(d => d.score > 0).sort((a,b) => b.score-a.score).slice(0,5);
+  }
+
+  function guide() {
+    if (root && root.SetiaGuide) return root.SetiaGuide;
+    try { if (typeof require === 'function') return require('./setia-guide.js'); } catch (e) { /* guide engine optional */ }
+    return null;
+  }
+
+  // ===== 2.1.0 — Information engine extension: reads the stored data, filters, calculates. Nothing is invented. =====
+  const ORD_WORDS = { اول: 1, یکم: 1, دوم: 2, سوم: 3, چهارم: 4, پنجم: 5, ششم: 6, هفتم: 7, هشتم: 8, نهم: 9, دهم: 10, یازدهم: 11, دوازدهم: 12 };
+  const GENERIC_ACCOUNT = new Set(['بانک', 'حساب', 'موجودی', 'مانده', 'وضعیت', 'صندوق', 'چقدر', 'است', 'مدرسه', 'کارت', 'نقد', 'کل']);
+
+  function faNum(n) { return String(n).replace(/\d/g, d => DIGITS[Number(d)]); }
+  function dateParts(s) { const m = toAscii(s || '').match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; }
+  function jToday(ctx) { return dateParts(ctx && ctx.today) || null; }
+  function words(q) { return String(q || '').split(' ').filter(Boolean); }
+  function hasWord(q, w) { return (' ' + q + ' ').includes(' ' + w + ' '); }
+
+  // Month names in a question: «آبان»، «آبان ماه»، «آبانماه»؛ returns month numbers in order of appearance.
+  function monthsIn(q) {
+    const out = [];
+    words(q).forEach(tok => {
+      const t = tok.replace(/ماه$/, '').replace(/^(?:در|از|تا|برای)(?=[آ-ی]{3,})/, m => m);
+      const names = MONTHS.map(normalize);
+      let i = names.indexOf(t);
+      if (i < 0) { const t2 = t.replace(/^(?:در|از|تا|برای|ماه)/, ''); i = names.indexOf(t2); }
+      if (i >= 0 && !out.includes(i + 1)) out.push(i + 1);
+    });
+    return out;
+  }
+
+  function periodsOf(q, ctx, rows) {
+    const t = jToday(ctx) || { y: 0, m: 0, d: 0 };
+    const yearM = q.match(/(?:^|\D)((?:13|14)\d{2})(?:\D|$)/);
+    let y = yearM ? +yearM[1] : null;
+    let ms = monthsIn(q);
+    if (/ماه جاری|این ماه|همین ماه|ماه حاضر|ماه فعلی/.test(q)) { ms = [t.m]; y = y || t.y; }
+    else if (/ماه (?:گذشته|قبل|پیش)/.test(q)) { let m = t.m - 1, yy = y || t.y; if (m < 1) { m = 12; yy -= 1; } ms = [m]; y = yy; }
+    if (!ms.length && y == null) return [];
+    if (!ms.length) return [{ y, m: null, label: 'سال ' + faNum(y) }];
+    return ms.map(m => {
+      let yy = y;
+      if (yy == null) {
+        const years = [...new Set((rows || []).map(r => dateParts(r.date)).filter(p => p && p.m === m).map(p => p.y))].sort((a, b) => b - a);
+        yy = years.find(v => v <= t.y) || years[0] || t.y;
+      }
+      return { y: yy, m, label: monthName(yy + '/' + m) };
+    });
+  }
+  function inPeriod(date, p) { const d = dateParts(date); return !!d && (p.y == null || d.y === p.y) && (p.m == null || d.m === p.m); }
+
+  function ordsIn(q) { return Object.keys(ORD_WORDS).filter(w => hasWord(q, w)).map(w => ({ w, n: ORD_WORDS[w] })); }
+
+  // Which registered classes does the question mean? «کلاس اول» → every class of grade 1; «اول - الف» → that class.
+  function resolveClasses(q, ctx) {
+    const classes = Array.isArray(ctx.classes) ? ctx.classes : [];
+    if (!classes.length) return [];
+    const exact = classes.filter(c => q.includes(normalize(c.name)));
+    if (exact.length) return exact;
+    const part = c => normalize(String(c.name || '').split(' - ').slice(-1)[0]);
+    const gradeOf = c => normalize(c.grade || String(c.name || '').split(' - ')[0]);
+    const ords = ordsIn(q);
+    const mentionsClass = /کلاس|پایه|دانش آموزان|دانش آموز/.test(q);
+    let pool = [];
+    if (ords.length && mentionsClass) pool = classes.filter(c => ords.some(o => hasWord(gradeOf(c), o.w)));
+    const byGradeName = classes.filter(c => { const g = gradeOf(c); return g && g.length >= 3 && q.includes(g); });
+    if (!pool.length && byGradeName.length) pool = byGradeName;
+    if (pool.length) {
+      const toks = words(q);
+      const refined = pool.filter(c => { const p = part(c); return p && !ORD_WORDS[p] && toks.includes(p); });
+      return refined.length ? refined : pool;
+    }
+    if (mentionsClass) {
+      const toks = words(q).filter(t => t.length <= 6);
+      const byPart = classes.filter(c => { const p = part(c); return p && toks.includes(p) && /کلاس/.test(q); });
+      if (byPart.length && byPart.length < classes.length) return byPart;
+    }
+    return [];
+  }
+
+  function dueSum(student, headRe) {
+    const dues = (student.dues || []).filter(d => !headRe || headRe.test(normalize(d.category)));
+    return dues.reduce((a, d) => ({ assessed: a.assessed + number(d.assessed), paid: a.paid + number(d.paid), remaining: a.remaining + number(d.remaining) }), { assessed: 0, paid: 0, remaining: 0 });
+  }
+  function overdueOf(student, headRe) {
+    return (student.dues || []).filter(d => !headRe || headRe.test(normalize(d.category)))
+      .reduce((a, d) => a + (d.installments || []).reduce((b, i) => b + (number(i.remaining) > 0 && i.due && jSerial(i.due) < jSerial(student.__today || '') ? number(i.remaining) : 0), 0), 0);
+  }
+
+  function allHeads(ctx) {
+    const set = new Set();
+    Object.keys(ctx.incomeByCategory || {}).forEach(k => set.add(k));
+    Object.keys(ctx.expensesByCategory || {}).forEach(k => set.add(k));
+    (ctx.payments || []).forEach(p => p.category && set.add(p.category));
+    (ctx.expenses || []).forEach(e => e.category && set.add(e.category));
+    (ctx.students || []).forEach(s => (s.dues || []).forEach(d => d.category && set.add(d.category)));
+    return [...set].filter(h => normalize(h).length >= 2);
+  }
+  function headIn(q, ctx) {
+    const heads = allHeads(ctx).map(h => ({ h, n: normalize(h) })).sort((a, b) => b.n.length - a.n.length);
+    return heads.find(x => (' ' + q + ' ').includes(' ' + x.n + ' ') || (x.n.length >= 4 && q.includes(x.n)));
+  }
+
+  function incomeRows(ctx) { return (ctx.payments || []).map(p => ({ date: p.date, category: p.category || 'سایر', amount: p.refund ? -number(p.amount) : number(p.amount), student: p.student, class: p.class, method: p.method })); }
+  function expenseRows(ctx) { return (ctx.expenses || []).map(e => ({ date: e.date, category: e.category || 'سایر', amount: number(e.amount), employee: e.employee, note: e.note })); }
+
+  function sumBy(rows, key) {
+    const m = new Map();
+    rows.forEach(r => m.set(r[key], (m.get(r[key]) || 0) + number(r.amount)));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }
+
+  // ---- employees ----
+  function findStaff(q, ctx) {
+    const staff = Array.isArray(ctx.staff) ? ctx.staff : [];
+    let r = exactPerson(q, staff, 'name');
+    if (!r.length) r = personMatches(q, staff, 'name');
+    return r;
+  }
+  function genderFa(g) { const n = normalize(g); return n === 'زن' ? 'زن' : n === 'مرد' ? 'مرد' : (g || ''); }
+  function employeeProfileAnswer(e, ctx, q) {
+    // A single identity/contact field asked on its own gets a one-line answer (managers only).
+    const fields = [['تلفن|شماره تماس|موبایل|همراه', 'تلفن', e.phone], ['کد ملی|شماره ملی', 'کد ملی', e.nationalId], ['آدرس|نشانی', 'نشانی', e.address], ['شماره بیمه', 'شمارهٔ بیمه', e.insuranceNo], ['شبا', 'شبا', e.sheba], ['شناسنامه', 'شمارهٔ شناسنامه', e.idNo]];
+    const only = fields.filter(f => new RegExp(f[0]).test(q));
+    if (only.length && !/اطلاعات|مشخصات|پرونده|همه/.test(q)) {
+      if (ctx.access && ctx.access !== 'admin') return 'این اطلاعات هویتی و تماس فقط برای مدیر قابل نمایش است.';
+      return only.map(f => f[2] ? `${f[1]} ${e.name}: ${f[2]}` : `${f[1]} برای ${e.name} ثبت نشده است.`).join('\n');
+    }
+    const L = [`**اطلاعات ثبت‌شدهٔ ${e.name}**`, '', '**اطلاعات شغلی**',
+      `سمت: ${e.position || 'ثبت نشده'} | وضعیت: ${e.active === false || e.active === 0 ? 'غیرفعال' : 'فعال'}`,
+      `تاریخ شروع به کار: ${e.workingSince || 'ثبت نشده'}`,
+      `حقوق پایه: ${money(e.baseSalary)}${number(e.responsibility) > 0 ? ' | حق مسئولیت: ' + money(e.responsibility) : ''}${number(e.allowances) > 0 ? ' | مزایای ثابت: ' + money(e.allowances) : ''}`,
+      `بیمهٔ تأمین اجتماعی: ${e.insured === false ? 'غیرمشمول' : 'مشمول'}`,
+      '', '**اطلاعات شخصی**'];
+    if (e.gender) L.push(`جنسیت: ${genderFa(e.gender)}`);
+    if (e.father) L.push(`نام پدر: ${e.father}`);
+    if (e.birthDate) L.push(`تاریخ تولد: ${e.birthDate}`);
+    if (e.marital) L.push(`وضعیت تأهل: ${e.marital}${number(e.kids) ? ' | تعداد فرزندان: ' + faCount(e.kids) : ''}`);
+    const asked = /تلفن|شماره تماس|موبایل|همراه|آدرس|نشانی|کد ملی|شماره ملی|شماره بیمه|شبا|حساب بانکی|شناسنامه/.test(q) || /اطلاعات شخصی|مشخصات|پرونده|همه اطلاعات|اطلاعات کامل/.test(q);
+    if (asked) {
+      if (ctx.access && ctx.access !== 'admin') L.push('اطلاعات هویتی و تماس (کد ملی، تلفن، نشانی، شماره بیمه و شبا) فقط برای مدیر قابل نمایش است.');
+      else {
+        const sens = [['کد ملی', e.nationalId], ['شمارهٔ شناسنامه', e.idNo], ['تلفن', e.phone], ['نشانی', e.address], ['شمارهٔ بیمه', e.insuranceNo], ['شبا', e.sheba]].filter(x => x[1]);
+        if (sens.length) L.push(...sens.map(x => `${x[0]}: ${x[1]}`));
+        else if (/تلفن|آدرس|نشانی|کد ملی|بیمه|شبا/.test(q)) L.push('این اطلاعات برای این کارمند ثبت نشده است (یا در این نسخه در دسترس نیست).');
+      }
+    }
+    const slips = payrollRows(ctx).filter(r => normalize(r.employee) === normalize(e.name));
+    if (slips.length) {
+      const last = slips.slice().sort((a, b) => number(a.year) * 13 + number(a.month) - (number(b.year) * 13 + number(b.month))).pop();
+      L.push('', `تعداد فیش‌های ثبت‌شده: ${faCount(slips.length)} | آخرین فیش: ${monthName(last.year + '/' + last.month)} (خالص ${money(last.net)})`);
+    } else L.push('', 'فیش حقوقی ثبت‌شده‌ای برای این کارمند نیست.');
+    return L.join('\n');
+  }
+
+  function slipText(r) {
+    const L = [`**فیش حقوقی ${r.employee} — ${monthName(r.year + '/' + r.month)}**`];
+    if (number(r.workingDays)) L.push(`روزهای کارکرد: ${faCount(r.workingDays)}${number(r.monthDays) ? ' از ' + faCount(r.monthDays) : ''}`);
+    L.push('**مزایا و حقوق**', `• حقوق پایه: ${money(r.base)}`);
+    if (number(r.responsibility)) L.push(`• حق مسئولیت: ${money(r.responsibility)}`);
+    if (number(r.overtime)) L.push(`• اضافه‌کاری/حق‌التدریس: ${money(r.overtime)}`);
+    (r.allowances || []).filter(a => number(a.amount)).forEach(a => L.push(`• ${a.title}: ${money(a.amount)}`));
+    L.push(`جمع ناخالص: ${money(r.gross)}`);
+    const ded = (r.deductions || []).filter(a => number(a.amount));
+    if (ded.length) { L.push('**کسورات**'); ded.forEach(a => L.push(`• ${a.title}: ${money(a.amount)}`)); }
+    L.push(`جمع کسورات: ${money(number(r.totalDeductions) || ded.reduce((a, x) => a + number(x.amount), 0))}`, `**خالص قابل پرداخت: ${money(r.net)}**`);
+    const extra = [];
+    if (number(r.insuredBase)) extra.push(`حقوق مشمول بیمه ${money(r.insuredBase)}`);
+    if (number(r.employerInsurance)) extra.push(`سهم بیمهٔ کارفرما ${money(r.employerInsurance)}`);
+    if (number(r.unemploymentInsurance)) extra.push(`بیمهٔ بیکاری ${money(r.unemploymentInsurance)}`);
+    if (extra.length) L.push('اطلاعات تکمیلی: ' + extra.join(' | '));
+    L.push(`وضعیت: ${r.status === 'paid' ? 'پرداخت‌شده' : 'منتظر تأیید پرداخت'}${r.account ? ' | حساب: ' + r.account : ''}${r.date ? ' | تاریخ ثبت: ' + r.date : ''}`);
+    return L.join('\n');
+  }
+
+  function payslipAnswer(q, ctx) {
+    const rows = payrollRows(ctx);
+    const staff = findStaff(q, ctx);
+    if (!staff.length) return null;
+    const names = new Set(staff.map(s => normalize(s.name)));
+    if (staff.length > 1 && !/همه|هر/.test(q)) return 'نام واردشده با چند کارمند تطبیق دارد: ' + staff.slice(0, 6).map(x => `${x.name} (${x.position || 'سمت ثبت نشده'})`).join('، ') + '. لطفاً نام کامل را بنویسید.';
+    const mine = rows.filter(r => names.has(normalize(r.employee)));
+    const who = staff[0].name;
+    if (!mine.length) return `برای ${who} هیچ فیش حقوقی ثبت نشده است.`;
+    const ms = monthsIn(q), y = (q.match(/(?:^|\D)((?:13|14)\d{2})(?:\D|$)/) || [])[1];
+    let pick = mine;
+    if (ms.length) pick = pick.filter(r => ms.includes(number(r.month)));
+    if (y) pick = pick.filter(r => String(r.year) === y);
+    if (/ماه (?:گذشته|قبل)/.test(q) || /ماه جاری|این ماه/.test(q)) { const t = jToday(ctx); if (t) { let m = t.m, yy = t.y; if (/ماه (?:گذشته|قبل)/.test(q)) { m -= 1; if (m < 1) { m = 12; yy -= 1; } } pick = mine.filter(r => number(r.month) === m && number(r.year) === yy); } }
+    if ((ms.length || y) && !pick.length) {
+      const avail = mine.slice().sort((a, b) => number(b.year) * 13 + number(b.month) - (number(a.year) * 13 + number(a.month))).map(r => monthName(r.year + '/' + r.month));
+      return `برای ${who} در این ماه فیش حقوقی ثبت نشده است. ماه‌های دارای فیش: ${avail.join('، ')}.`;
+    }
+    if (!ms.length && !y && !/ماه (?:گذشته|قبل)|ماه جاری|این ماه/.test(q)) {
+      const sorted = mine.slice().sort((a, b) => number(b.year) * 13 + number(b.month) - (number(a.year) * 13 + number(a.month)));
+      if (/همه|فهرست|لیست|تاریخچه|سوابق/.test(q) || sorted.length > 1 && !/آخرین|اخرین|جدیدترین/.test(q)) {
+        return [`**فیش‌های حقوقی ${who}** (${faCount(sorted.length)} فیش)`, ...sorted.slice(0, 24).map(r => `• ${monthName(r.year + '/' + r.month)}: ناخالص ${money(r.gross)}؛ کسورات ${money(r.totalDeductions)}؛ خالص ${money(r.net)} — ${r.status === 'paid' ? 'پرداخت‌شده' : 'منتظر پرداخت'}`), 'برای دیدن جزئیات یک فیش، نام ماه را هم بنویسید (مثلاً «فیش آذر ' + who + '»).'].join('\n');
+      }
+      pick = sorted.slice(0, 1);
+    }
+    return pick.slice(0, 3).map(slipText).join('\n\n---\n\n');
+  }
+
+  // ---- classes & students ----
+  function classLabelList(cs) { return cs.map(c => c.name).join('، '); }
+  function studentsOf(ctx, classes) { const names = new Set(classes.map(c => c.name)); return (ctx.students || []).filter(s => names.has(s.class)); }
+
+  function classListAnswer(q, ctx, classes) {
+    const L = [];
+    const total = studentsOf(ctx, classes).length;
+    L.push(`**دانش‌آموزان ${classes.length === 1 ? classes[0].name : 'کلاس‌های منطبق'}** (${faCount(total)} نفر)`);
+    const lim = detailLimit(q, total, 120);
+    let printed = 0;
+    classes.forEach(c => {
+      const st = (ctx.students || []).filter(s => s.class === c.name);
+      L.push(`**${c.name}** — تعداد: ${faCount(st.length)} نفر`);
+      st.forEach((s, i) => { if (printed < lim) { L.push(`${i + 1}. ${s.student}`); printed++; } });
+    });
+    if (total > printed) L.push(`${faCount(printed)} مورد از ${faCount(total)} مورد نمایش داده شد؛ برای فهرست بیشتر بنویسید «فهرست کامل».`);
+    if (!total) L.push('در این کلاس دانش‌آموزی ثبت نشده است.');
+    return L.join('\n');
+  }
+
+  function classCountAnswer(ctx) {
+    const classes = Array.isArray(ctx.classes) ? ctx.classes : [];
+    if (!classes.length) return 'کلاسی در برنامه ثبت نشده است.';
+    const byGrade = new Map();
+    classes.forEach(c => { const k = c.grade || 'بدون پایه'; const o = byGrade.get(k) || { n: 0, st: 0, names: [] }; o.n++; o.st += number(c.studentCount); o.names.push(c.name); byGrade.set(k, o); });
+    return [`**تعداد کل کلاس‌ها: ${faCount(classes.length)}** در ${faCount(byGrade.size)} پایه`, ...[...byGrade.entries()].map(([g, o]) => `• ${g}: ${faCount(o.n)} کلاس (${o.names.join('، ')})، ${faCount(o.st)} دانش‌آموز`), `مجموع دانش‌آموزان ثبت‌شده: ${faCount((ctx.students || []).length)} نفر`].join('\n');
+  }
+
+  function deletedStudentsAnswer(q, ctx) {
+    const rows = Array.isArray(ctx.deletedStudents) ? ctx.deletedStudents : null;
+    if (!rows) return 'فهرست دانش‌آموزان حذف‌شده در داده‌های این نسخه موجود نیست؛ برنامه را به‌روزرسانی کنید.';
+    if (!rows.length) return 'تاکنون دانش‌آموزی حذف نشده است.';
+    const lim = detailLimit(q, rows.length, 60);
+    return [`**دانش‌آموزان حذف‌شده (${faCount(rows.length)} نفر)**`, ...rows.slice(0, lim).map((x, i) => `${i + 1}. ${x.student} — ${x.class || 'کلاس ثبت نشده'} — تاریخ حذف ${x.deletedAt || '—'} — مطالبه ${money(x.assessed)}، پرداخت‌شده ${money(x.paid)}`), rows.length > lim ? `${faCount(lim)} مورد از ${faCount(rows.length)} مورد نمایش داده شد.` : '', 'جزئیات کامل: «گزارشات ← تراکنش‌های حذف‌شده».'].filter(Boolean).join('\n');
+  }
+  function deletedTransactionsAnswer(q, ctx) {
+    const rows = Array.isArray(ctx.deletedTransactions) ? ctx.deletedTransactions : null;
+    if (!rows) return null;
+    if (!rows.length) return 'تاکنون بدهی یا تراکنشی حذف نشده است.';
+    const lim = detailLimit(q, rows.length, 40);
+    return [`**بدهی‌ها/تراکنش‌های حذف‌شده (${faCount(rows.length)} مورد)**`, ...rows.slice(-lim).reverse().map(x => `• ${x.date} — ${x.student} (${x.class || '—'}) — ${x.category}: ${money(x.amount)}، پرداخت‌شده ${money(x.paid)}`)].join('\n');
+  }
+
+  function classTuitionAnswer(q, ctx, classes) {
+    const headHit = headIn(q, ctx);
+    const wantsTuition = /شهریه/.test(q);
+    const headRe = headHit && !/^شهریه$/.test(headHit.n) ? new RegExp(headHit.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : (wantsTuition ? /شهریه/ : null);
+    const today = ctx.today || '';
+    const stats = classes.map(c => {
+      const st = (ctx.students || []).filter(s => s.class === c.name).map(s => Object.assign({}, s, { __today: today }));
+      const t = st.reduce((a, s) => { const d = dueSum(s, headRe); return { assessed: a.assessed + d.assessed, paid: a.paid + d.paid, remaining: a.remaining + d.remaining, overdue: a.overdue + overdueOf(s, headRe), debtors: a.debtors + (d.remaining > 0 ? 1 : 0) }; }, { assessed: 0, paid: 0, remaining: 0, overdue: 0, debtors: 0 });
+      return { c, n: st.length, ...t };
+    });
+    const label = headRe ? (headHit && !/^شهریه$/.test(headHit.n) ? headHit.h : 'شهریه') : 'کل مطالبات';
+    const lines = [`**${label} — ${classes.length === 1 ? classes[0].name : 'کلاس‌های منطبق'}**`];
+    stats.forEach(x => lines.push(`${classes.length > 1 ? '• ' + x.c.name + ': ' : ''}${faCount(x.n)} دانش‌آموز | مطالبه ${money(x.assessed)} | دریافتی ${money(x.paid)} | مانده ${money(x.remaining)} | معوق ${money(x.overdue)} | بدهکار ${faCount(x.debtors)} نفر | وصول ${percent(x.paid, x.assessed)}`));
+    if (stats.length > 1) {
+      const T = stats.reduce((a, x) => ({ n: a.n + x.n, assessed: a.assessed + x.assessed, paid: a.paid + x.paid, remaining: a.remaining + x.remaining, overdue: a.overdue + x.overdue, debtors: a.debtors + x.debtors }), { n: 0, assessed: 0, paid: 0, remaining: 0, overdue: 0, debtors: 0 });
+      lines.push(`**جمع:** ${faCount(T.n)} دانش‌آموز | مطالبه ${money(T.assessed)} | دریافتی ${money(T.paid)} | مانده ${money(T.remaining)} | معوق ${money(T.overdue)} | وصول ${percent(T.paid, T.assessed)}`);
+    }
+    const sets = studentsOf(ctx, classes).map(s => Object.assign({}, s, { __rem: dueSum(s, headRe).remaining })).filter(s => s.__rem > 0).sort((a, b) => b.__rem - a.__rem);
+    if (sets.length && /بدهکار|بدهی|مانده|معوق|فهرست|لیست/.test(q)) lines.push('**بیشترین مانده‌ها**', ...sets.slice(0, detailLimit(q, sets.length, 10)).map((s, i) => `${i + 1}. ${s.student}: ${money(s.__rem)}`));
+    if (headRe && !stats.some(x => x.assessed > 0)) lines.push('برای این سرفصل در این کلاس مطالبه‌ای ثبت نشده است.');
+    return lines.join('\n');
+  }
+
+  // ---- money by period / head / account ----
+  function expenseTotalAnswer(q, ctx) {
+    const rows = expenseRows(ctx);
+    const per = periodsOf(q, ctx, rows);
+    const head = headIn(q, ctx);
+    const out = [];
+    const calc = p => {
+      let r = rows.filter(x => !p || inPeriod(x.date, p));
+      if (head && ctx.expensesByCategory && ctx.expensesByCategory[head.h] != null) r = r.filter(x => normalize(x.category) === head.n);
+      return r;
+    };
+    const targets = per.length ? per : [null];
+    let grand = 0, any = false;
+    targets.forEach(p => {
+      const r = calc(p), tot = r.reduce((a, x) => a + x.amount, 0);
+      grand += tot; if (r.length) any = true;
+      out.push(`**هزینه‌های ${p ? p.label : 'کل دوره'}${head && ctx.expensesByCategory && ctx.expensesByCategory[head.h] != null ? ' — سرفصل ' + head.h : ''}:** ${money(tot)} (${faCount(r.length)} مورد)`);
+      const by = sumBy(r, 'category');
+      if (by.length > 1 || (by.length === 1 && !head)) by.slice(0, 12).forEach(([k, v]) => out.push(`  • ${k}: ${money(v)} (${percent(v, tot)})`));
+      if (/فهرست|لیست|جزئیات|ریز|تک ?تک/.test(q) && r.length) r.slice(0, detailLimit(q, r.length, 25)).forEach(x => out.push(`  – ${x.date || 'بدون تاریخ'} | ${x.category}${x.employee ? ' | ' + x.employee : ''}: ${money(x.amount)}`));
+      if (!r.length) out.push('  در این بازه هزینه‌ای ثبت نشده است.');
+    });
+    if (targets.length > 1) out.push(`**جمع کل بازه‌ها: ${money(grand)}**`);
+    out.push('هزینه‌های تأییدشدهٔ پرداخت و فیش‌های حقوقی نهایی‌شده (هزینهٔ کارفرما) محاسبه شده‌اند؛ اسناد منتظر تأیید در کارتابل شامل نیستند.');
+    return out.join('\n');
+  }
+
+  function incomeTotalAnswer(q, ctx) {
+    const rows = incomeRows(ctx), per = periodsOf(q, ctx, rows), head = headIn(q, ctx);
+    const targets = per.length ? per : [null];
+    const out = []; let grand = 0;
+    targets.forEach(p => {
+      let r = rows.filter(x => !p || inPeriod(x.date, p));
+      if (head && (ctx.incomeByCategory || {})[head.h] != null) r = r.filter(x => normalize(x.category) === head.n);
+      const tot = r.reduce((a, x) => a + x.amount, 0); grand += tot;
+      out.push(`**دریافتی‌های ${p ? p.label : 'کل دوره'}${head && (ctx.incomeByCategory || {})[head.h] != null ? ' — سرفصل ' + head.h : ''}:** ${money(tot)} (${faCount(r.length)} تراکنش، عودت‌ها کسر شده)`);
+      const by = sumBy(r, 'category'); if (by.length > 1) by.slice(0, 10).forEach(([k, v]) => out.push(`  • ${k}: ${money(v)}`));
+      const byM = sumBy(r.map(x => ({ method: x.method || 'ثبت نشده', amount: x.amount })), 'method'); if (byM.length > 1) out.push('  روش پرداخت: ' + byM.map(([k, v]) => `${k} ${money(v)}`).join('، '));
+      if (!r.length) out.push('  در این بازه دریافتی ثبت نشده است.');
+    });
+    if (targets.length > 1) out.push(`**جمع کل بازه‌ها: ${money(grand)}**`);
+    return out.join('\n');
+  }
+
+  function periodNetAnswer(q, ctx) {
+    const inc = incomeRows(ctx), exp = expenseRows(ctx);
+    const per = periodsOf(q, ctx, inc.concat(exp));
+    const out = [];
+    (per.length ? per : [null]).forEach(p => {
+      const i = inc.filter(x => !p || inPeriod(x.date, p)).reduce((a, x) => a + x.amount, 0);
+      const e = exp.filter(x => !p || inPeriod(x.date, p)).reduce((a, x) => a + x.amount, 0);
+      out.push(`**${p ? p.label : 'کل دوره'}**`, `دریافتی‌ها: ${money(i)} | هزینه‌ها: ${money(e)}`, `دریافتی منهای هزینه: ${money(i - e)} (${i - e >= 0 ? 'مثبت' : 'منفی'}؛ سود یا جریان نقد بانکی نیست)`);
+    });
+    return out.join('\n');
+  }
+
+  function headReportAnswer(q, ctx) {
+    const head = headIn(q, ctx);
+    if (!head) return null;
+    const inc = incomeRows(ctx).filter(x => normalize(x.category) === head.n);
+    const exp = expenseRows(ctx).filter(x => normalize(x.category) === head.n);
+    const per = periodsOf(q, ctx, inc.concat(exp));
+    const p = per[0] || null;
+    const I = inc.filter(x => !p || inPeriod(x.date, p)), E = exp.filter(x => !p || inPeriod(x.date, p));
+    const out = [`**گزارش سرفصل «${head.h}»${p ? ' — ' + p.label : ' — کل دوره'}**`];
+    const iT = I.reduce((a, x) => a + x.amount, 0), eT = E.reduce((a, x) => a + x.amount, 0);
+    if (I.length || !E.length) out.push(`دریافتی‌ها: ${money(iT)} در ${faCount(I.length)} تراکنش`);
+    if (E.length || !I.length) out.push(`هزینه‌ها: ${money(eT)} در ${faCount(E.length)} مورد`);
+    if (!I.length && !E.length) out.push('در این بازه تراکنشی برای این سرفصل ثبت نشده است.');
+    const dues = (ctx.students || []).reduce((a, s) => { const d = dueSum(s, new RegExp(head.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))); return { assessed: a.assessed + d.assessed, paid: a.paid + d.paid, remaining: a.remaining + d.remaining }; }, { assessed: 0, paid: 0, remaining: 0 });
+    if (dues.assessed > 0) out.push(`وضعیت مطالبات این سرفصل (کل دوره): مطالبه ${money(dues.assessed)} | دریافتی ${money(dues.paid)} | مانده ${money(dues.remaining)} | وصول ${percent(dues.paid, dues.assessed)}`);
+    const byM = new Map(); I.concat(E).forEach(x => { const d = dateParts(x.date); if (d) { const k = d.y + '/' + d.m; byM.set(k, (byM.get(k) || 0) + x.amount); } });
+    if (!p && byM.size > 1) out.push('**به تفکیک ماه**', ...[...byM.entries()].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).map(([k, v]) => `• ${monthName(k)}: ${money(v)}`));
+    const last = I.concat(E).filter(x => x.date).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, detailLimit(q, I.length + E.length, 5));
+    if (last.length) out.push('**آخرین ثبت‌ها**', ...last.map(x => `• ${x.date}: ${money(x.amount)}${x.student ? ' — ' + x.student : ''}${x.employee ? ' — ' + x.employee : ''}`));
+    return out.join('\n');
+  }
+
+  function accountDetailAnswer(q, ctx) {
+    const acc = Array.isArray(ctx.accounts) ? ctx.accounts : [];
+    if (!acc.length) return null;
+    const toks = words(q).filter(t => t.length >= 3 && !GENERIC_ACCOUNT.has(t) && !STOP.has(t));
+    const hit = acc.filter(a => {
+      const spec = normalize(a.name + ' ' + (a.bank || '')).split(' ').filter(w => w.length >= 2 && !GENERIC_ACCOUNT.has(w));
+      return spec.length > 0 && spec.some(w => toks.includes(w) || (w.length >= 4 && q.includes(w)));
+    });
+    if (!hit.length) return null;
+    const L = [];
+    hit.forEach(a => {
+      L.push(`**${a.name}** (${a.type === 'bank' ? 'حساب بانکی' : a.type === 'cash' ? 'صندوق' : 'حساب'}${a.active === false ? '، غیرفعال' : ''})`);
+      if (a.bank) L.push(`بانک: ${a.bank}`);
+      L.push(`موجودی فعلی: ${money(a.balance)}`);
+      if (number(a.opening) || a.openingDate) L.push(`موجودی افتتاحیه: ${money(a.opening)}${a.openingDate ? ' در تاریخ ' + a.openingDate : ''}`);
+      L.push(`تغییر نسبت به افتتاحیه: ${money(number(a.balance) - number(a.opening))}`);
+    });
+    const total = acc.filter(a => a.active !== false).reduce((s, a) => s + number(a.balance), 0);
+    L.push(`جمع موجودی همهٔ حساب‌های فعال: ${money(total)}`);
+    if (number(hit[0].balance) < 0) L.push('توجه: موجودی منفی است؛ ثبت دریافت‌ها و انتقال‌ها را بررسی کنید.');
+    return L.join('\n');
+  }
+
+  function extAnswer(q, qn, ctx, question) {
+    const students = Array.isArray(ctx.students) ? ctx.students : [];
+    const classCtx = Array.isArray(ctx.classes) && ctx.classes.length;
+    const moneyWord = /هزینه|خرج|مخارج|دریافتی|درآمد|وصول|دریافت|مجموع|جمع/.test(q);
+
+    // deleted students / deleted debts
+    if (/حذف ?شده|حذف ?گردیده|پاک ?شده|حذفی/.test(q)) {
+      if (/دانش آموز|شاگرد|دانش آموزان/.test(q)) return deletedStudentsAnswer(q, ctx);
+      if (/تراکنش|بدهی|مطالبه|قسط|سند/.test(q)) { const d = deletedTransactionsAnswer(q, ctx); if (d) return d; }
+    }
+    // payslip of one employee / month
+    if (/فیش|حقوق|دستمزد|خالص|ناخالص|کسورات|اضافه ?کار|حق مسئولیت/.test(q) && payrollRows(ctx).length) {
+      const a = payslipAnswer(qn, ctx); if (a) return a;
+      if (/فیش/.test(q) && !findStaff(qn, ctx).length) { const m = payrollMonthAnswer(q, ctx); if (m) return m; }
+    }
+    // employee personal & job information
+    if (Array.isArray(ctx.staff) && ctx.staff.length && /اطلاعات|مشخصات|پرونده|سمت|سابقه|شغل|استخدام|تلفن|شماره تماس|کد ملی|آدرس|نشانی|متاهل|مجرد|فرزند|تولد|پدر|بیمه|شبا|وضعیت/.test(q) && !/دانش آموز|شهریه|بدهی/.test(q)) {
+      let st = exactPerson(qn, ctx.staff, 'name');
+      if (!st.length && !/مالی|شهریه|بدهی/.test(q) && !personMatches(qn, students, 'student').length) st = findStaff(qn, ctx);
+      if (st.length === 1) return employeeProfileAnswer(st[0], ctx, q);
+      if (st.length > 1 && /اطلاعات|مشخصات|پرونده/.test(q)) return st.slice(0, 5).map(e => employeeProfileAnswer(e, ctx, q)).join('\n\n---\n\n');
+    }
+    // class count
+    if (classCtx && /(?:تعداد|چند|کل).{0,12}(?:کلاس|پایه)|(?:کلاس|پایه) ?ها/.test(q) && !/بدهی|مانده|مقایسه|رتبه|وصول|بدهکار|پرداخت|شهریه|معوق|دانش آموز(?:ان)? کلاس/.test(q) && !resolveClasses(q, ctx).length) return classCountAnswer(ctx);
+    // class-bound questions
+    const classes = classCtx ? resolveClasses(q, ctx) : [];
+    if (classes.length) {
+      if (/شهریه|مطالبه|وصول|دریافتی|درصد|جمع|مجموع/.test(q) && !/بدهکار|مقایسه|بیشترین|کمترین|کدام|فهرست دانش|اسامی|لیست دانش/.test(q)) return classTuitionAnswer(q, ctx, classes);
+      if (/فهرست|لیست|اسامی|نام |دانش آموزان|دانش آموزها|بچه ها|کیا|چند نفر|تعداد/.test(q) && !/بدهکار|مقایسه|بیشترین|کمترین|کدام|معوق|وصول/.test(q)) {
+        if (/چند نفر|تعداد/.test(q) && !/فهرست|لیست|اسامی/.test(q)) return `**${classLabelList(classes)}**\nتعداد دانش‌آموزان: ${faCount(studentsOf(ctx, classes).length)} نفر${classes.length > 1 ? '\n' + classes.map(c => `• ${c.name}: ${faCount(students.filter(s => s.class === c.name).length)} نفر`).join('\n') : ''}`;
+        return classListAnswer(q, ctx, classes);
+      }
+    }
+    // account by name
+    if (/موجودی|مانده|وضعیت|حساب|بانک|صندوق/.test(q) && !/شهریه|دانش آموز|بدهی|بدهکار/.test(q)) { const a = accountDetailAnswer(q, ctx); if (a) return a; }
+    const hasPeriodOrHead = periodsOf(q, ctx, expenseRows(ctx).concat(incomeRows(ctx))).length > 0;
+    const trend = /روند|مقایسه|ماه های اخیر|تغییر/.test(q);
+    // net of period
+    if (/منهای|خالص|سود|زیان|تفاوت|اختلاف|مازاد|کسری/.test(q) && /هزینه|درآمد|دریافتی|وصول/.test(q) && hasPeriodOrHead && !/فیش|حقوق/.test(q)) return periodNetAnswer(q, ctx);
+    // head report
+    if ((/سرفصل|گزارش/.test(q) || (headIn(q, ctx) && moneyWord)) && !/حقوق پایه|میانگین|بیشترین|کمترین|بالاترین|کارکنان|کارمند|معلم|پرسنل|بدهکار/.test(q)) {
+      const h = headIn(q, ctx);
+      if (h && !trend && !(resolveClasses(q, ctx).length)) { const a = headReportAnswer(q, ctx); if (a) return a; }
+    }
+    // expense / income totals in a period
+    if (!trend && /هزینه|خرج|مخارج/.test(q) && /جمع|مجموع|کل|چقدر|چند|مبلغ|گزارش|فهرست|لیست/.test(q) && (hasPeriodOrHead || /جمع|مجموع|کل/.test(q)) && !/میانگین|حقوق کارکنان|جمع حقوق/.test(q)) return expenseTotalAnswer(q, ctx);
+    if (!trend && /دریافتی|درآمد|وصولی|وصول شده|دریافت شده/.test(q) && /جمع|مجموع|کل|چقدر|چند|مبلغ|گزارش/.test(q) && hasPeriodOrHead && !/پیش بینی|آینده|بعد/.test(q)) return incomeTotalAnswer(q, ctx);
+    return null;
+  }
+
+  function analyze(question, context, history) {
+    const q = normalize(question), ctx = context || {}, s = ctx.summary || {};
+    const students = Array.isArray(ctx.students) ? ctx.students : [];
+    const expenses = Array.isArray(ctx.expenses) ? ctx.expenses : [];
+    const staff = Array.isArray(ctx.staff) ? ctx.staff : [];
+    if (!q) return 'لطفاً پرسش خود را بنویسید؛ برای هر پرسش، بر پایهٔ اطلاعات موجود پاسخ می‌دهم یا دقیقاً می‌گویم کدام داده ثبت نشده است.';
+    if (/(?:چه|چی) (?:کار ?هایی|کارا|سوال ?هایی|پرسش ?هایی|چیزهایی).*(?:بلدی|بلد|می ?توانی|میتونی|از تو|برمی ?آید|برمیاد|انجام می ?دهی)|قابلیت ?ها|امکانات|^راهنما$|^کمک$|چطور (?:می ?توانم|میتونم) از تو/.test(q)) return capabilities();
+    if (FOLLOW_UP.test(q)) {
+      const who = lastPersonFromHistory(history, q, ctx);
+      if (who) return analyze(q.replace(FOLLOW_UP, ' ') + ' ' + normalize(who), ctx, null);
+    }
+    {
+      const gd = guide(), qn0 = prepQuestion(question);
+      const dataLike = /مانده|بدهی|بدهکار|چقدر|چند نفر|جمع|مجموع|فهرست|لیست|میانگین|مبلغ|تعداد|فیش|اقساط/.test(q);
+      const strongHow = /چطور|چطوری|چگونه|چجوری|چه جوری|چه طور|نحوه|راهنما|آموزش|کجا|مراحل|یاد بده|توضیح بده|چکار کنم|چه کار کنم|چی کار کنم/.test(q);
+      const personHit = !strongHow && (exactPerson(qn0, staff, 'name').length || exactPerson(qn0, students, 'student').length);
+      if (gd && gd.isGuideQuestion(q) && (strongHow || (!dataLike && !personHit))) { const g = gd.answer(question, { edition: ctx.edition }); if (g) return g; }
+      const ext = extAnswer(q, qn0, ctx, question); if (ext) return ext;
+      // A clear "how do I …" question that matches no topic gets the topic menu instead of a data answer or small talk.
+      if (gd && strongHow && !personHit && q.split(' ').length >= 3 && !dataLike && !/دانش آموز|کارمند/.test(q)) return gd.menu();
+    }
+    if (/خداحافظ|به امید دیدار|فعلا|روز خوش/.test(q)) return 'خداحافظ! هر وقت پرسشی داشتید، من اینجا هستم.';
+    if (/ممنون|مرسی|سپاس|دمت گرم|دستت درد نکنه/.test(q)) return 'خواهش می‌کنم! اگر پرسش دیگری دارید بفرمایید.';
+    if (/حال شما|حالت چطور|حالتون|چطوری|چطورید|احوال/.test(q)) return 'ممنون، خوبم! آماده‌ام به پرسش‌های مالی مدرسه پاسخ بدهم. چه کمکی از من برمی‌آید؟';
+    if (/اسم تو|نام تو|اسمت|کی هستی|تو کی|چه کاری|چه کار می|چکار می/.test(q)) return 'من دستیار هوشمند مدرسه‌یار هستم و بدون نیاز به اینترنت، از روی اطلاعات ثبت‌شده در همین برنامه به پرسش‌های شما دربارهٔ دانش‌آموزان، بدهی و اقساط، درآمد و هزینه‌ها، کارکنان و حقوق پاسخ می‌دهم.';
+    if (/سلام|درود|صبح بخیر|ظهر بخیر|عصر بخیر|شب بخیر|وقت بخیر|کمک/.test(q)) return 'سلام! پرسش‌تان را بپرسید. دستیار هوشمند می‌تواند پروندهٔ مالی دانش‌آموزان، اقساط و پرداخت‌ها، بدهی کلاس‌ها، هزینه و درآمد، تراکنش‌های ثبت‌شده، کارکنان و گزارش مالی مدرسه را آفلاین جست‌وجو کند. اگر داده‌ای ثبت نشده باشد، صریح می‌گویم؛ پاسخ ساختگی نمی‌دهم.';
+    if (/نمره|آموزش|تحصیلی|غیبت|حضور|کارنامه/.test(q)) return 'در نسخهٔ فعلی، نمرات و حضور و غیاب در برنامه ثبت نمی‌شوند؛ بنابراین این داده برای پاسخ‌گویی در دسترس نیست.';
+    if (/چند کلاس|تعداد کلاس|اسم کلاس|نام کلاس|کلاس ها|کلاس‌های/.test(q) && !/بدهی|مانده|مقایسه|رتبه|از نظر|وصول|بهترین|بدترین|بدهکار|پرداخت|شهریه|معوق/.test(q)) { const classes=ctx.classes||[]; return `**کلاس‌های ثبت‌شده**\nتعداد: ${classes.length}\n`+classes.map(c=>`${c.name}${c.grade?' — '+c.grade:''}: ${c.studentCount||0} دانش‌آموز`).join('\n'); }
+    if (/فهرست کارکنان|اسم کارکنان|نام کارمند|همه کارکنان|کارکنان مدرسه/.test(q) && !/حقوق|دستمزد|هزینه/.test(q)) { const rows=staff.filter(x=>/غیرفعال|همه/.test(q)||x.active); const lim=detailLimit(q,rows.length,50); return `**کارکنان ${rows.length} نفر**\n`+rows.slice(0,lim).map((x,i)=>`${i+1}. ${x.name} — ${x.position||'سمت ثبت نشده'} — ${x.active?'فعال':'غیرفعال'}`).join('\n'); }
+    if (/تعداد دختر|دختران|دانش آموز دختر|پسران|دانش آموز پسر/.test(q) && !/بدهکار|بدهی|لیست|فهرست|اسامی|کدام|معوق|شهریه|پرداخت|قسط|مانده/.test(q)) return classAnswer(q,ctx);
+
+    const qn = prepQuestion(question);
+    const exS = exactPerson(qn, staff, 'name'), exT = exactPerson(qn, students, 'student');
+    if (exS.length === 1 && (!exT.length || /حقوق|سمت|کارمند|معلم|فیش|بیمه/.test(qn))) return employeeAnswer(exS[0], ctx, qn);
+    if (exT.length === 1) { const focus = studentFocus(Object.assign({}, exT[0], { __today: ctx.today }), qn); return (focus ? focus + '\n\n' : '') + studentAnswer(exT[0], qn); }
+    if (/کارتابل|منتظر تایید|منتظر تأیید|در انتظار تایید|در انتظار تأیید|تایید نشده|تأیید نشده/.test(q)) return pendingAnswer(ctx);
+    if (/پیش بینی|وصولی ماه|وصول ماه|درآمد (?:ماه )?(?:آینده|بعد)|دریافتی ماه (?:آینده|بعد)/.test(q) && /وصول|دریافت|درآمد|اقساط|قسط|پیش بینی/.test(q)) return forecastAnswer(q, ctx);
+    if (/سن بدهی|معوقات|بدهی های معوق|تحلیل معوق|تحلیل تاخیر|تحلیل تأخیر|چند روز (?:تاخیر|تأخیر|دیر)|دیرکرد/.test(q)) return agingAnswer(q, ctx);
+    if (/نزدیک سررسید|سررسید (?:این|امروز|فردا|هفته|ماه|\d)|(?:اقساط|قسط ?های?|قسط) (?:این |همین |دو |۲ |2 )?(?:هفته|امروز|فردا|ماه آینده|ماه بعد|پیش رو|آینده|بعدی)|چه (?:کسانی|کسایی|دانش آموزانی).*(?:قسط|سررسید)|\d+ روز (?:آینده|بعد|دیگر)/.test(q) && !/حقوق/.test(q)) return dueSoonAnswer(q, ctx);
+    if (/(?:فیش|حقوق|دستمزد)/.test(q) && /(?:فیش ها|فیش های|جمع حقوق (?:ماه)|حقوق ماه|حقوق کارکنان در|حقوق (?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)|فیش (?:ماه|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند)|آخرین فیش)/.test(q)) { const pm = payrollMonthAnswer(q, ctx); if (pm) return pm; }
+    if (/امروز چه (?:کار|کارهایی)|چه کارهایی (?:باید|لازم|مانده)|اولویت|کارهای امروز|چه چیزی (?:نیاز|باید)|پیگیری (?:امروز|کنم)|چه کار کنم/.test(qn)) return todoAnswer(ctx);
+    if (!/(?:دانش آموز|بدهکار|کلاس) [^ ]+ [^ ]+ [^ ]+/.test(qn) && /سود|زیان|تراز|آیا.*(?:خوب|مناسب|مشکل|سالم)|سلامت مالی|نسبت هزینه|وضعیت مالی مدرسه|وضعیت کلی/.test(qn)) return healthAnswer(qn, ctx);
+    if (/(?:کل|جمع|مجموع) (?:مطالبات|بدهی|مانده)|مطالبات وصول ?نشده|بدهی کل|کل بدهکاری/.test(qn) && !/دانش آموز|کلاس|پایه/.test(qn)) return receivablesAnswer(ctx);
+    if (/درصد وصول|نرخ وصول|چند درصد (?:وصول|پرداخت|شهریه)|وصول شده چند/.test(qn)) return healthAnswer(qn, ctx);
+    const cmp = classCompareAnswer(qn, ctx); if (cmp) return cmp;
+    const acct = accountsAnswer(qn, ctx); if (acct) return acct;
+    const stf = staffSetAnswer(qn, ctx); if (stf) return stf;
+    const set = studentSetAnswer(qn, ctx, question); if (set) return set;
+    const namedStudents = personMatches(q, students, 'student');
+    if (namedStudents.length === 1) return studentAnswer(namedStudents[0], q);
+    if (namedStudents.length > 1) {
+      if (isStudentProfileQuestion(q)) {
+        return `**پروندهٔ مالی همهٔ دانش‌آموزان منطبق با «${q.replace(/پرونده|مالی|ریز|وضعیت|حساب|سوابق|پروفایل/g, '').trim()}»**\nتعداد پرونده‌های منطبق: ${namedStudents.length} نفر\n\n` + namedStudents.map((student, i) => `### پروندهٔ ${i + 1}\n${studentAnswer(student, q)}`).join('\n\n---\n\n');
+      }
+      return 'نام واردشده با چند دانش‌آموز تطبیق دارد: ' + namedStudents.slice(0,6).map(x => `${x.student} (${x.class})`).join('، ') + '. لطفاً نام و کلاس را دقیق‌تر بنویسید.';
+    }
+    if (!personMatches(q, students, 'student').length && !personMatches(q, staff, 'name').length && !/بدهی|مانده|کلاس|هزینه|درآمد|فیش|حقوق ماه|کارتابل|پیش بینی|معوق|سررسید/.test(q)) {
+      const fs = fuzzyPeople(q, students, 'student');
+      if (fs.length === 1) return studentAnswer(fs[0], q);
+      const ff = fuzzyPeople(q, staff, 'name');
+      if (ff.length === 1) return employeeAnswer(ff[0], ctx, q);
+    }
+    const namedStaff = personMatches(q, staff, 'name');
+    if (namedStaff.length === 1) return employeeAnswer(namedStaff[0], ctx, q);
+    if (namedStaff.length > 1) {
+      if (isEmployeeProfileQuestion(q)) {
+        return `**پروندهٔ همهٔ کارکنان منطبق با نام واردشده**\nتعداد پرونده‌های منطبق: ${namedStaff.length} نفر\n\n` + namedStaff.map((employee, i) => `### پروندهٔ ${i + 1}\n${employeeAnswer(employee, ctx, q)}`).join('\n\n---\n\n');
+      }
+      return 'نام واردشده با چند کارمند تطبیق دارد: ' + namedStaff.slice(0,6).map(x => `${x.name} (${x.position || 'سمت ثبت نشده'})`).join('، ') + '. لطفاً سمت یا نام کامل را مشخص کنید.';
+    }
+
+    if (!/روند|مقایسه|ماهانه|ماه قبل|ماه های اخیر|اخیر|گذشته|تغییر/.test(q) && /تراکنش|تاریخ|(?:^| )روز(?: |$)|ماه|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|کارت|نقد|واریز|پرداخت|دریافت/.test(q)) {
+      const answer=transactionsAnswer(q,ctx); if(answer)return answer;
+    }
+    if (/روند|مقایسه|ماهانه|ماه قبل|ماه های اخیر|اخیر|گذشته|تغییر/.test(q) && /هزینه|خرج|مصرف|مخارج/.test(q)) return monthlyAnswer(ctx);
+    if (/روند|مقایسه|ماهانه|ماه قبل|ماه های اخیر|اخیر|گذشته|تغییر/.test(q) && /درآمد|دریافت|وصول/.test(q)) {
+      const months = sortedMonths(ctx.incomeByMonth);
+      if (months.length < 2) return months.length ? `فقط یک ماه دارای دریافت ثبت شده است: ${monthName(months[0].key)}، ${money(months[0].amount)}.` : 'اطلاعات ماهانهٔ دریافت‌ها برای مقایسه ثبت نشده است.';
+      const a=months[months.length-2],b=months[months.length-1],delta=b.amount-a.amount;
+      return `**روند دریافت‌های ثبت‌شده**\n${monthName(a.key)}: ${money(a.amount)}\n${monthName(b.key)}: ${money(b.amount)}\nتغییر: ${delta>0?'افزایش':delta<0?'کاهش':'بدون تغییر'} ${money(Math.abs(delta))} (${a.amount?percent(Math.abs(delta),a.amount):'مخرج ماه قبل صفر است'}).`;
+    }
+    if (/بیشترین پرداخت|بیشترین دریافتی|بیشترین شهریه|پرداخت بیشتر|کمترین پرداخت/.test(q)) {
+      const low=/کمترین پرداخت/.test(q); const rows=students.slice().sort((a,b)=>low?number(a.paid)-number(b.paid):number(b.paid)-number(a.paid));
+      const limit=/فهرست|همه|کامل/.test(q)?Math.min(rows.length,50):Math.min(rows.length,10);
+      return `**دانش‌آموزان بر اساس مبلغ پرداختی**\n`+rows.slice(0,limit).map((x,i)=>`${i+1}. ${x.student} (${x.class}): پرداخت ${money(x.paid)}، مانده ${money(x.remaining)}`).join('\n')||'اطلاعاتی ثبت نشده است.';
+    }
+    if (/بیشترین بدهی|بدهی بالا|بدهکارترین/.test(q)) return debtAnswer(q,ctx);
+    if (/جمع حقوق|مجموع حقوق|کل حقوق|حقوق کارکنان/.test(q)) {
+      const pays=(ctx.expenses||[]).filter(x=>x.payroll);const total=pays.reduce((a,x)=>a+number(x.payroll.netPaid||x.amount),0);
+      return `**جمع پرداخت‌های حقوق ثبت‌شده**\nتعداد فیش/تراکنش: ${pays.length}\nجمع خالص پرداختی ثبت‌شده: ${money(total)}\nاین مبلغ مربوط به تراکنش‌های ثبت‌شده در زمینهٔ فعلی است.`;
+    }
+    const classStats = classAnswer(q, ctx);
+    if (classStats) return classStats;
+    if (/جمع|کل|مجموع|چقدر|فهرست|لیست/.test(q) && /شهریه|پرداخت|دریافت|وصول/.test(q) && !/بدهی|بدهکار|مانده/.test(q)) { const tx=transactionsAnswer(q,ctx); if(tx)return tx; }
+    if (/بدهی|بدهکار|مطالبات|مانده|قسط|شهریه|معوق|وصول/.test(q) && !/هزینه|خرج/.test(q)) return debtAnswer(q, ctx);
+    if (/کارمند|کارکنان|پرسنل|معلم/.test(q) && !/حقوق|دستمزد|هزینه|خرج/.test(q)) return `**آمار کارکنان**\nکارکنان ثبت‌شده: ${number(s.staffCount || staff.length)} نفر\nکارکنان فعال: ${number(s.activeStaffCount || staff.filter(x => x.active).length)} نفر\nغیرفعال: ${staff.filter(x=>!x.active).length} نفر`;
+    if (/هزینه|خرج|مصرف|مخارج|حقوق|دستمزد/.test(q)) return expenseAnswer(q, ctx);
+    if (/مالی|خلاصه|وضعیت مدرسه|درآمد|دریافت|گزارش کلی|چقدر|مدیریتی|وصول|سود|مانده حساب|جریان نقد/.test(q)) return financialAnswer(ctx);
+    if (/تراکنش|پرداخت|دریافت|واریز|چه روز|چه تاریخی|در چه تاریخ/.test(q)) {
+      const answer=transactionsAnswer(q,ctx); if(answer)return answer;
+    }
+    if (/دانش آموز|دانش آموزان|دانش آموزی/.test(q)) return `در برنامه ${number(s.studentCount || students.length)} دانش‌آموز ثبت شده است. برای جست‌وجوی فردی، نام او را بنویسید؛ برای کلاس، نام پایه یا کلاس را ذکر کنید. اطلاعات شماره تماس، نشانی و شناسه‌های هویتی از دستیار نمایش داده نمی‌شوند.`;
+    if (/مدرسه|سال تحصیلی|چند کلاس|چند پایه/.test(q)) return `**مشخصات کلی برنامه**\nمدرسه: ${ctx.school || 'نام ثبت نشده'}\nسال تحصیلی: ${ctx.schoolYear || 'ثبت نشده'}\nدانش‌آموزان: ${number(s.studentCount)} نفر\nکلاس‌ها: ${number(s.classCount)}\nپایه‌ها: ${number(s.gradeCount)}\nکارکنان: ${number(s.staffCount)} نفر (${number(s.activeStaffCount)} فعال)`;
+
+    const matches=bestMatches(q,ctx);
+    if(matches.length){
+      const out=['**نزدیک‌ترین اطلاعات ثبت‌شده به پرسش شما**'];
+      matches.forEach(m=>{
+        if(m.kind==='student') out.push(`• دانش‌آموز ${m.item.student} (${m.item.class}): مانده ${money(m.item.remaining)}، معوق ${money(m.item.overdue)}.`);
+        else if(m.kind==='staff') out.push(`• کارمند ${m.item.name}، سمت ${m.item.position||'ثبت نشده'}؛ ${m.item.active?'فعال':'غیرفعال'}.`);
+        else out.push(`• ${m.kind==='payment'?'دریافت':'هزینه'} ${m.item.category||'سایر'} در ${m.item.date||'بدون تاریخ'}: ${money(m.item.amount)}.`);
+      });
+      out.push('اگر منظورتان یکی از این موارد است، نام، تاریخ یا سرفصل را مشخص کنید تا پاسخ دقیق‌تری بدهم.');
+      return out.join('\n');
+    }
+    return 'پرسش شما را دقیق متوجه نشدم. نمونه پرسش‌هایی که پاسخ می‌دهم: «بدهکاران بالای ۱۰ میلیون»، «اقساط این هفته»، «کدام کلاس بیشترین بدهی را دارد؟»، «چند نفر بدهی ندارند؟»، «موجودی صندوق»، «میانگین حقوق معلمان»، «امروز چه کارهایی باید انجام بدهم؟» یا نام کامل یک دانش‌آموز/کارمند.\n\n' + `پرسش شما را بررسی کردم، اما دادهٔ کافی برای پاسخ قطعی پیدا نشد. در حال حاضر ${students.length} پروندهٔ دانش‌آموز (با ریز سرفصل، اقساط و پرداخت‌ها)، ${expenses.length} ردیف هزینه، ${staff.length} پروندهٔ کارکنان و ${Array.isArray(ctx.classes)?ctx.classes.length:0} کلاس در زمینهٔ آفلاین در دسترس است. لطفاً نام فرد، کلاس، سرفصل یا بازهٔ زمانی را ذکر کنید. اگر موضوع دربارهٔ نمرات یا حضور و غیاب است، این بخش‌ها هنوز در برنامه ثبت نمی‌شوند. هیچ عدد یا واقعیتی را حدس نمی‌زنم.`;
+  }
+
+  function sanitizeCloudContext(context) {
+    const c = context && typeof context === 'object' ? context : {};
+    const rawSummary = c.summary && typeof c.summary === 'object' ? c.summary : {};
+    const summary = {};
+    SUMMARY_FIELDS.forEach(key => { summary[key] = Math.max(0, number(rawSummary[key])); });
+    const cleanMap = source => {
+      const out = {};
+      if (!source || typeof source !== 'object' || Array.isArray(source)) return out;
+      Object.entries(source).slice(0, 100).forEach(([key, value]) => { out[String(key).slice(0, 60)] = Math.max(0, number(value)); });
+      return out;
+    };
+    const byClass = new Map();
+    if (Array.isArray(c.students)) c.students.slice(0, 1000).forEach(student => {
+      if (!student || typeof student !== 'object') return;
+      const key = String(student.class || 'بدون کلاس').slice(0, 60);
+      const item = byClass.get(key) || { studentCount: 0, assessed: 0, paid: 0, remaining: 0, overdue: 0 };
+      item.studentCount++;
+      item.assessed += Math.max(0, number(student.assessed));
+      item.paid += Math.max(0, number(student.paid));
+      item.remaining += Math.max(0, number(student.remaining));
+      item.overdue += Math.max(0, number(student.overdue));
+      byClass.set(key, item);
+    });
+    return {
+      school: String(c.school || 'مدرسه').slice(0, 100),
+      schoolYear: String(c.schoolYear || 'نامشخص').slice(0, 40),
+      summary,
+      expensesByCategory: cleanMap(c.expensesByCategory),
+      expensesByMonth: cleanMap(c.expensesByMonth),
+      incomeByCategory: cleanMap(c.incomeByCategory),
+      incomeByMonth: cleanMap(c.incomeByMonth),
+      debtByClass: [...byClass.entries()].slice(0, 100).map(([className, totals]) => ({ class: className, ...totals })),
+      privacy: 'زمینهٔ ارسالی فقط آمار و مبالغ تجمیعی است؛ نام دانش‌آموزان و کارکنان، پرداخت‌های منفرد، ریزتراکنش‌ها، مشخصات حقوق فردی و اطلاعات هویتی حذف شده‌اند.'
+    };
+  }
+
+  const api = { analyze, normalize, sanitizeCloudContext, money, percent, reportIntent, resolveClasses, periodsOf };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.SetiaCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
