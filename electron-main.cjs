@@ -6,6 +6,11 @@ const fs = require('node:fs');
 const { fork } = require('node:child_process');
 const path = require('node:path');
 const http = require('node:http');
+/* Offline start-up: Chromium would otherwise try system proxy auto-detection (WPAD) and background network probes before the first page.
+   The app only talks to its own local server, so both are switched off. */
+app.commandLine.appendSwitch('no-proxy-server');
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
 let backend, win, cachedHardwareId=null;
 const REG_KEY='HKCU\\Software\\Schoolyar';
 function readRegistryValue(name){try{const out=execFileSync('reg',['query',REG_KEY,'/v',name],{encoding:'utf8',timeout:3000,windowsHide:true});const m=out.match(new RegExp(name+'\\s+REG_SZ\\s+(\\d+)','i'));return m?Number(m[1]):0}catch(_){return 0}}
@@ -71,11 +76,13 @@ async function createWindow(){
  const serverFile=app.isPackaged?path.join(process.resourcesPath,'app.asar.unpacked','server.js'):path.join(__dirname,'server.js');
  const dbPath=path.join(app.getPath('userData'),'schoolyar.sqlite');
  backend=fork(serverFile,[],{env:{...process.env,PORT:String(port),HOST:'127.0.0.1',SETIA_WEB_ROOT:app.getAppPath(),SCHOOLYAR_DB_PATH:dbPath,SETIA_PROVIDER:process.env.SETIA_PROVIDER||'auto'},stdio:'inherit'});
- await waitForServer(`http://127.0.0.1:${port}/api/setia/status`);
  const wa=screen.getPrimaryDisplay().workAreaSize;
  win=new BrowserWindow({width:Math.max(900,wa.width),height:Math.max(650,wa.height),minWidth:900,minHeight:650,fullscreen:false,autoHideMenuBar:true,backgroundColor:'#C3D7CA',webPreferences:{preload:path.join(app.getAppPath(),'electron-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,devTools:!app.isPackaged}});
  win.maximize(); /* maximised, never full screen: the Windows title bar with minimise / maximise / close stays visible at all times */
  win.on('enter-full-screen',()=>{win.setFullScreen(false)});
+ await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<body style="margin:0;display:grid;place-items:center;height:100vh;background:#C3D7CA;color:#14532d;font:700 20px Tahoma,Segoe UI,sans-serif;direction:rtl">در حال آماده‌سازی مدرسه‌یار…</body>'));
+ setImmediate(()=>{try{hardwareId();getState(true)}catch(_){}}); /* warm the licence lookups while the server boots (they used to run after the window appeared) */
+ await waitForServer(`http://127.0.0.1:${port}/api/setia/status`);
  await win.webContents.session.clearStorageData({storages:['serviceworkers','cachestorage']});
  await win.loadURL(`http://127.0.0.1:${port}`);
  win.webContents.on('before-input-event',(event,input)=>{if(input.type==='keyDown'&&input.key==='F11'){event.preventDefault();return}if(app.isPackaged&&((input.control&&input.shift&&input.key.toLowerCase()==='i')||input.key==='F12'))event.preventDefault()});

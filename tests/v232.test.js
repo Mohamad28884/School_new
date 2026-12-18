@@ -41,3 +41,31 @@ test('payroll page: accordion handler, list panels read their own month, pr_ded 
  assert.ok(!html.includes("$('pr_ded').value"));
  assert.ok(html.includes('id="pay-accordion-compact"'));
 });
+
+test('2.3.2: reminder-message click opens the file on the dashboard; no per-instalment receipt button',()=>{
+ const g=slice('function goMsg(key)','document.addEventListener(\'click\',e=>{if(!navByMsg');
+ assert.ok(g.includes('dashSel=m.sid')&&g.includes("[data-tb=dash]"));assert.ok(!g.includes("[data-tb=stu]"));
+ const il=slice('function insList(s,acts)','function stuCard(s,acts)');assert.ok(!il.includes('data-a="rcp"'));
+});
+test('2.3.2: reports title carries the report name; payroll lists are one-line rows with a viewer',()=>{
+ assert.ok(html.includes('const RTT=()=>'));assert.ok(!html.includes("TT('گزارش‌ها')"));
+ assert.ok(html.includes('data-a="plview"')&&html.includes('function viewPayList(id)'));
+ assert.ok(html.includes('مشاهده لیست</button>')&&html.includes('مشاهده و چاپ فیش</button>'));
+});
+test('2.3.2: manager can edit a cartable document; normal users cannot',()=>{
+ assert.ok(html.includes('data-a="cartedit"')&&html.includes('function cartEdit(id)'));
+ assert.ok(html.includes("'cartdel','cartedit'].includes(b.dataset.a)"));
+});
+test('2.3.2: UI stylesheet — left scrollbars, halved gap, rectangular buttons, LED menu, tab colours',()=>{
+ const css=slice('<style id="v232-ui">','</style>');
+ for(const k of ['html[data-shell="desktop"]','margin-right:236px','@keyframes ledGlow','.sgm .g.on','button[data-a="radd"]','button[data-a="eadd"]','.btn-cancel','[data-a$="del"]','#payGroup>summary'])assert.ok(css.includes(k),k);
+ assert.ok(!css.includes('.global-exit button{'));
+ assert.ok((html.match(/class="hxg btn-cancel"/g)||[]).length>=18);
+});
+test('2.3.2: version bumped and Windows start-up avoids proxy auto-detection',()=>{
+ const pkg=JSON.parse(fs.readFileSync(__dirname+'/../package.json','utf8'));assert.equal(pkg.version,'2.3.2');
+ assert.ok(html.includes("APP_VER='2.3.2'"));
+ const em=fs.readFileSync(__dirname+'/../electron-main.cjs','utf8');
+ assert.ok(em.includes("appendSwitch('no-proxy-server')")&&em.includes('در حال آماده‌سازی'));
+ assert.ok(em.indexOf('BrowserWindow({width')<em.indexOf('waitForServer(`http'));
+});
