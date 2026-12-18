@@ -16,7 +16,7 @@
     5: { title: 'هزینه‌ها', nature: 'dr' }
   };
   const GROUPS = {
-    11: 'صندوق و حساب‌های بانکی',
+    11: 'دارایی‌های جاری (صندوق و بانک‌ها)',
     21: 'بدهی‌های جاری',
     31: 'سرمایه و مازاد انباشته',
     41: 'درآمدهای مدرسه',
@@ -27,23 +27,40 @@
   // System accounts: key → [code, title]. Codes never change.
   const FIXED = {
     cash: ['1101', 'صندوق'],
-    bank: ['1102', 'بانک'],
-    eq: ['3101', 'سرمایه و مازاد انباشته'],
+    bank: ['110201', 'بانک'],
+    eq: ['3101', 'سرمایه اولیه'],
+    surplus: ['3102', 'مازاد (کسری) انباشته'],
     salary_exp: ['5101', 'هزینه حقوق و دستمزد'],
     ins_er: ['5102', 'هزینه بیمه سهم کارفرما']
   };
   const FIXED_CODES = new Set(Object.values(FIXED).map(v => v[0]));
-  const RANGES = { i: [4101, 4799], e: [5201, 5799], a: [1103, 1199] };
+  // 4199 / 5299 («سایر») and the standard heads below are reserved; bank accounts live under 1102 (110202…), other cash boxes under 1103.
+  const RANGES = { i: [4101, 4198], e: [5201, 5298], ab: [110202, 110299], ac: [110301, 110399] };
+  const STD_CODES = {
+    'i:شهریه': '4101', 'i:ثبت‌نام': '4102', 'i:کتاب': '4103', 'i:سرویس': '4104', 'i:اردو': '4105', 'i:سایر': '4199', 'i:سایر درآمدها': '4199',
+    'e:تعمیرات': '5202', 'e:تعمیر و نگهداری': '5202', 'e:لوازم و مصرفی': '5203', 'e:اداری و پشتیبانی': '5203', 'e:سایر': '5299', 'e:سایر هزینه‌ها': '5299'
+  };
+  const STD_SET = new Set(Object.values(STD_CODES));
+  // Parent-only nodes of the four-level tree (group → kol → moein); postable accounts hang below them.
+  const NODES = {
+    '1': 'دارایی‌ها', '2': 'بدهی‌ها', '3': 'حقوق مالکانه', '4': 'درآمدها', '5': 'هزینه‌ها',
+    '11': 'دارایی‌های جاری', '21': 'بدهی‌های جاری', '31': 'حقوق مالکانه (خالص دارایی‌ها)', '41': 'درآمدهای مدرسه', '51': 'هزینه‌های پرسنلی', '52': 'هزینه‌های عمومی',
+    '1102': 'حساب‌های بانکی', '1103': 'صندوق‌های دیگر'
+  };
+  const levelOf = code => ({ 1: 1, 2: 2, 4: 3, 6: 4 })[String(code).length] || 0;
+  const parentCode = code => { const c = String(code); return c.length === 6 ? c.slice(0, 4) : c.length === 4 ? c.slice(0, 2) : c.length === 2 ? c.slice(0, 1) : ''; };
 
   /** Stable code for an account key. `store` is a persistent {key: code} object (S.codes).
    *  `hint` is an optional legacy code kept for continuity so documents already posted do not change code. */
-  function codeFor(store, key, hint) {
+  function codeFor(store, key, hint, sub) {
     if (FIXED[key]) return FIXED[key][0];
     if (store[key]) return store[key];
-    const kind = key.slice(0, 2) === 'i:' ? 'i' : key.slice(0, 2) === 'e:' ? 'e' : key.slice(0, 2) === 'a:' ? 'a' : null;
+    const kind = key.slice(0, 2) === 'i:' ? 'i' : key.slice(0, 2) === 'e:' ? 'e' : key.slice(0, 2) === 'a:' ? (sub === 'b' ? 'ab' : 'ac') : null;
     if (!kind) return '0000';
     const used = new Set(Object.values(store));
     FIXED_CODES.forEach(c => used.add(c));
+    if (STD_CODES[key] && !used.has(STD_CODES[key])) { store[key] = STD_CODES[key]; return store[key]; }
+    if (kind === 'i' || kind === 'e') STD_SET.forEach(c => used.add(c)); // reserved for the standard heads; they are picked up above
     const inRangeHint = h => { const n = Number(h); return n >= RANGES[kind][0] && n <= RANGES[kind][1]; };
     let code = hint && inRangeHint(hint) && !used.has(String(hint)) ? String(hint) : null; // a hint outside the kind's own range is ignored: heads never land in another group
     if (!code) {
@@ -173,5 +190,5 @@
     return { rows, totDr: dr, totCr: cr };
   }
 
-  return { CLASSES, GROUPS, FIXED, codeFor, classOf, groupOf, natureOfCode, validate, sorted, byDateNo, inRange, ledger, trial, grouped, openingNet, reverseLines, personRows };
+  return { CLASSES, GROUPS, FIXED, NODES, STD_CODES, levelOf, parentCode, codeFor, classOf, groupOf, natureOfCode, validate, sorted, byDateNo, inRange, ledger, trial, grouped, openingNet, reverseLines, personRows };
 });

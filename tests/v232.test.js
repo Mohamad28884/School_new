@@ -26,7 +26,7 @@ test('payment deletion posts a reversing document before touching the file',()=>
 });
 test('expense approve/edit/delete and refund are all-or-nothing',()=>{
  assert.ok(html.includes("if(!jExp(p.x,0)){toast('سند هزینه ثبت نشد؛ تأیید انجام نشد.');return}S.exp.push(p.x)"));
- assert.ok(html.includes("S.jr.length=j0;return Q(o,'#mm').textContent='ثبت سند جدید ناموفق بود"));
+ assert.ok(html.includes('function expEdit(id)')&&html.includes('if(!jExp(old,0)){undo();'));
  assert.ok(html.includes("if(ox&&!jExp(ox,1))return toast("));
  const r=slice("const j0=S.jr.length;if(Object.keys(byHead)","ops.forEach(([i,x])=>i.pays.push");assert.ok(r.includes('S.jr.length=j0'));
 });
@@ -54,7 +54,7 @@ test('2.3.2: reports title carries the report name; payroll lists are one-line r
 });
 test('2.3.2: manager can edit a cartable document; normal users cannot',()=>{
  assert.ok(html.includes('data-a="cartedit"')&&html.includes('function cartEdit(id)'));
- assert.ok(html.includes("'cartdel','cartedit'].includes(b.dataset.a)"));
+ assert.ok(html.includes("'cartdel','cartedit','payroll-edit'].includes(b.dataset.a)"));
 });
 test('2.3.2: UI stylesheet — left scrollbars, halved gap, rectangular buttons, LED menu, tab colours',()=>{
  const css=slice('<style id="v232-ui">','</style>');
@@ -63,8 +63,8 @@ test('2.3.2: UI stylesheet — left scrollbars, halved gap, rectangular buttons,
  assert.ok((html.match(/class="hxg btn-cancel"/g)||[]).length>=18);
 });
 test('2.3.2: version bumped and Windows start-up avoids proxy auto-detection',()=>{
- const pkg=JSON.parse(fs.readFileSync(__dirname+'/../package.json','utf8'));assert.equal(pkg.version,'2.3.2');
- assert.ok(html.includes("APP_VER='2.3.2'"));
+ const pkg=JSON.parse(fs.readFileSync(__dirname+'/../package.json','utf8'));assert.equal(pkg.version,'2.4.0');
+ assert.ok(html.includes("APP_VER='2.4.0'"));
  const em=fs.readFileSync(__dirname+'/../electron-main.cjs','utf8');
  assert.ok(em.includes("appendSwitch('no-proxy-server')")&&em.includes('در حال آماده‌سازی'));
  assert.ok(em.indexOf('BrowserWindow({width')<em.indexOf('waitForServer(`http'));

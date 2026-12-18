@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=__dirname, outArg=(process.argv.find(a=>a.startsWith('--out='))||'').slice(6), out=path.resolve(root,outArg||'www');
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
-const assets=['index.html','accounting-core.js','setia-guide.js','setia-core.js','payroll-core.js','setia-symbol.png','sw.js','manifest.webmanifest','Vazirmatn.woff2','brand-logo.png','header-logo.png','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const assets=['index.html','accounting-core.js','accounting-ext.js','setia-guide.js','setia-core.js','payroll-core.js','setia-symbol.png','sw.js','manifest.webmanifest','Vazirmatn.woff2','brand-logo.png','header-logo.png','icon-192.png','icon-512.png','apple-touch-icon.png'];
 function removeTagById(html,id,tagName){
  const start=html.indexOf(`id="${id}"`);if(start<0)return html;
  const tagStart=html.lastIndexOf('<',start);let depth=0,pos=tagStart;

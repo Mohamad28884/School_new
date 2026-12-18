@@ -26,7 +26,7 @@ test('codes are stable and independent of order; legacy hint is kept; unique', (
   const a = A.codeFor(s, 'i:شهریه'), b = A.codeFor(s, 'i:ثبت‌نام'), c = A.codeFor(s, 'e:برق');
   assert.deepEqual([a, b, c], ['4101', '4102', '5201']);
   assert.equal(A.codeFor(s, 'i:ثبت‌نام'), b); // asking again never changes it
-  assert.equal(A.codeFor(s, 'e:آب', '5201'), '5202'); // hint already used by another key → next free
+  assert.equal(A.codeFor(s, 'e:آب', '5201'), '5204'); // hint already used → next free (5202, 5203 and 5299 are reserved for the standard heads)
   assert.equal(A.codeFor({}, 'e:x', '5250'), '5250');
   assert.equal(A.codeFor({}, 'e:x', '5103'), '5201'); // hint inside the payroll group is ignored
   assert.equal(new Set(Object.values(s)).size, Object.keys(s).length);
@@ -100,7 +100,7 @@ test('trial balance detects an unbalanced book and groups accounts by class and 
   const tr = A.trial(B.entries, B.keys(), B.info, {});
   const g = A.grouped(tr);
   assert.deepEqual(g.filter(x => x.type === 'class').map(x => x.title), ['دارایی‌ها', 'درآمدها', 'هزینه‌ها']);
-  assert.ok(g.some(x => x.type === 'group' && x.title === 'صندوق و حساب‌های بانکی'));
+  assert.ok(g.some(x => x.type === 'group' && x.title === A.GROUPS[11]));
   const broken = [{ no: 1, d: '1405/01/01', l: [['bank', 10, 0], ['i:x', 0, 9]] }]; // cannot be created by the app, but a damaged backup could contain it
   assert.equal(A.trial(broken, ['bank', 'i:x'], B.info, {}).balanced, false);
 });
@@ -108,7 +108,7 @@ test('trial balance detects an unbalanced book and groups accounts by class and 
 test('app integration: stable codes, validated posting, event ids, new reports', () => {
   assert.match(html, /<script src="accounting-core\.js"><\/script>/);
   assert.match(html, /AC\.codeFor\(S\.codes,k,/);
-  assert.match(html, /function jr\(d,t,l,ref,evt\)\{[\s\S]{0,260}AC\.validate\(L,jKnown\)/);
+  assert.match(html, /function jr\(d,t,l,ref,evt,opt\)\{[\s\S]{0,330}AC\.validate\(L,jKnown\)/);
   assert.match(html, /st:'final',by:/);
   assert.match(html, /'rcpt:'\+pids\.join/); assert.match(html, /'payroll:'\+x\.id/); assert.match(html, /'list:'\+p\.id/);
   assert.match(html, /function jClaim\(\)\{return 0\}/); assert.match(html, /function jrDel\(\)\{return 0\}/); // cash basis: claims never post

@@ -8,6 +8,7 @@ files:
   - index.html
   - server.js
   - accounting-core.js
+  - accounting-ext.js
   - setia-guide.js
   - setia-core.js
   - payroll-core.js

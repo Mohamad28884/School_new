@@ -130,7 +130,7 @@ test('messages menu: selected state, empty-state message, turquoise LED glow, ca
 });
 
 test('insurance report keeps the report-type selector on every report page', () => {
-  assert.match(html, /RT==='bi'\)\{el\.innerHTML='<div class="noprint">'\+RTT\(\)\+tabs\+btns/);
+  assert.match(html, /RT==='bi'\)\{el\.innerHTML='<div class="noprint">'\+RTT\(\)\+tabs\+'<\/div>'/);
 });
 
 test('web: repository root works on phones (runtime edition detection) and the GitHub web build is gone', () => {
