@@ -86,3 +86,11 @@ test('fix round: modal buttons use onclick, one-line report title, Android zoom,
  for(const k of ['.sgm{','grid-template-columns:1fr 1fr!important','[data-a="cartview"]','[data-a="cartok"]','.pay-wide','flex-wrap:nowrap!important','@media (max-width:640px)','#fffbf0'])assert.ok(css.includes(k),k);
  assert.ok(html.includes("'<div class=\"pay-wide\">'+fld('تاریخ پرداخت',dateHTML('pr_pd'))"));
 });
+
+test('2.4.2: colours use id-level specificity; group batch cancel is reachable and works for old batches',()=>{
+ const css=slice('<style id="v241b">','</style>');
+ for(const k of ['#t_dash .kp>div','#t_tx .sgm>button.g','#t_tx .sgm>button.r.on','.sk .sk-acts .msb','#46e0c4'])assert.ok(css.includes(k),k);
+ assert.ok(html.includes('data-a="impbatches"')&&html.includes('function impBatchesDlg()')&&html.includes('function backfillImpBatches()'));
+ assert.ok(html.includes("bn.onclick=()=>{o.remove();cancelImportBatch(bn.dataset.id)}"));
+ assert.ok(html.includes("migrateAccCodes();backfillImpBatches()"));
+});
