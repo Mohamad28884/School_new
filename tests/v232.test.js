@@ -53,8 +53,8 @@ test('2.3.2: reports title carries the report name; payroll lists are one-line r
  assert.ok(html.includes('مشاهده لیست</button>')&&html.includes('مشاهده و چاپ فیش</button>'));
 });
 test('2.3.2: manager can edit a cartable document; normal users cannot',()=>{
- assert.ok(html.includes('data-a="cartedit"')&&html.includes('function cartEdit(id)'));
- assert.ok(html.includes("'cartdel','cartedit','payroll-edit'].includes(b.dataset.a)"));
+ assert.ok(html.includes('id="ced"')&&html.includes('function cartEdit(id)')&&html.includes("ce.onclick=()=>{o.remove();pwGate("));
+ assert.ok(html.includes("'cartdel','cartedit'].includes(b.dataset.a)"));
 });
 test('2.3.2: UI stylesheet — left scrollbars, halved gap, rectangular buttons, LED menu, tab colours',()=>{
  const css=slice('<style id="v232-ui">','</style>');
@@ -63,8 +63,8 @@ test('2.3.2: UI stylesheet — left scrollbars, halved gap, rectangular buttons,
  assert.ok((html.match(/class="hxg btn-cancel"/g)||[]).length>=18);
 });
 test('2.3.2: version bumped and Windows start-up avoids proxy auto-detection',()=>{
- const pkg=JSON.parse(fs.readFileSync(__dirname+'/../package.json','utf8'));assert.equal(pkg.version,'2.4.0');
- assert.ok(html.includes("APP_VER='2.4.0'"));
+ const pkg=JSON.parse(fs.readFileSync(__dirname+'/../package.json','utf8'));assert.equal(pkg.version,'2.4.1');
+ assert.ok(html.includes("APP_VER='2.4.1'"));
  const em=fs.readFileSync(__dirname+'/../electron-main.cjs','utf8');
  assert.ok(em.includes("appendSwitch('no-proxy-server')")&&em.includes('در حال آماده‌سازی'));
  assert.ok(em.indexOf('BrowserWindow({width')<em.indexOf('waitForServer(`http'));

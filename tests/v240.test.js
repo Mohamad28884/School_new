@@ -68,12 +68,21 @@ test('source wiring: withdrawal, batch cancel, import date column, reports, bann
 });
 
 test('doc 2: password gates, one Excel button, insurance print report, compact dashboard markup',()=>{
- for(const k of ["pwGate('برای حذف هزینه","pwGate('برای ویرایش هزینه","pwGate('برای حذف پرداخت","pwGate('برای حذف از کارتابل","pwGate('برای ویرایش فیش","HX.confirmPw('برای حذف کارمند"])assert.ok(html.includes(k),k);
+ for(const k of ["pwGate('برای حذف هزینه","pwGate('برای ویرایش هزینه","pwGate('برای حذف پرداخت","pwGate('برای حذف از کارتابل","HX.confirmPw('برای حذف کارمند"])assert.ok(html.includes(k),k);
  assert.ok(!html.includes('data-a="lpdf"')&&!html.includes('data-a="gtax"')&&!html.includes('چاپ / ذخیره PDF</button><button'));
  assert.ok(html.includes('<button class="hxb" data-a="xls">خروجی Excel</button>'));
- assert.ok(html.includes('function insReportHtml(z)')&&html.includes('id="plp"')&&html.includes('جهت ارائه به اداره تأمین اجتماعی'));
+ assert.ok(!html.includes('function insReportHtml')&&!html.includes('id="plp"')&&!html.includes('function slipEdit')&&!html.includes('data-a="payroll-edit"'));
+ assert.ok(html.includes("GY=z0.y;GM=z0.m;RT='bi'"));
  assert.ok(html.includes('class="sr1 sk-title-row"')&&html.includes('class="sr2"')&&html.includes('class="cr2"'));
  assert.ok(html.includes('فهرست دانش‌آموزان\'')&&!html.includes('مشاهده دانش‌آموزان کلاس'));
  assert.ok(html.includes('id="audGroup"'));
  const css=slice('<style id="v240-dashboard-buttons">','</style>');for(const k of ['.kp>div','.sk-brief .sr1','btn-cancel','radd','eadd','#46e0c4'])assert.ok(css.includes(k),k);
+});
+
+test('fix round: modal buttons use onclick, one-line report title, Android zoom, equal tabs, cartable colours',()=>{
+ assert.ok(html.includes("dl.onclick=()=>{o.remove();tnDelete(old.id)}")&&html.includes('function tnDelete(id)'));
+ assert.ok(html.includes('style.zoom=z*(MOBILE_ED?.92:1)'));
+ const css=slice('<style id="v241-fixes">','</style>');
+ for(const k of ['.sgm{','grid-template-columns:1fr 1fr!important','[data-a="cartview"]','[data-a="cartok"]','.pay-wide','flex-wrap:nowrap!important','@media (max-width:640px)','#fffbf0'])assert.ok(css.includes(k),k);
+ assert.ok(html.includes("'<div class=\"pay-wide\">'+fld('تاریخ پرداخت',dateHTML('pr_pd'))"));
 });
