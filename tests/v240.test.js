@@ -100,3 +100,22 @@ test('insurance «مشاهده لیست» opens the reports tab (data-tb=reports
  assert.ok(!html.includes('[data-tb=rep]'));
  assert.ok(/data-tb="rep"[^>]*>.{0,400}?دستیار هوشمند/s.test(html)&&/data-tb="reports"[^>]*>.{0,400}?گزارشات/s.test(html));
 });
+
+test('2.4.4: one gradient button look for save / register / confirm / file / staff / payroll / message buttons',()=>{
+ const css=slice('<style id="v244-school-button">','</style>');
+ for(const k of ['linear-gradient(100deg,#0EA5E9,#22C55E)','border-radius:10px!important','box-shadow:0 4px 12px rgba(14,165,233,.25)','filter:brightness(1.05)','transform:translateY(-1px)','outline:3px solid #0EA5E9','outline-offset:2px','.hxb:not(.btn-cancel)','.sk .sk-acts .msb','[data-a="staffpick"]','[data-a="payroll-employee-edit"]','[data-a="bsend"]',':is(html,#s_pay'])assert.ok(css.includes(k),k);
+ for(const id of ['imt','imk','pok','cok','mok'])assert.ok(html.includes('id="'+id+'"'),id);
+ assert.ok(html.includes('data-a="staffpick"')&&html.includes('data-a="bsend"'));
+});
+
+test('2.4.5: every former turquoise-green button takes the new gradient (incl. main-menu selected item)',()=>{
+ const css=slice('<style id="v244-school-button">','</style>');
+ for(const k of ['.addc button','.bk button','.setia-input button[type="submit"]'])assert.ok(css.includes(k),k);assert.ok(!css.includes('.bn button[data-tb].on'));
+});
+
+test('2.5.0: six action families with icons; main menu uses a colour no button uses',()=>{
+ const css=slice('<style id="v250-actions">','</style>');
+ for(const k of ['#0284C7,#2563EB','#16A34A,#047857','#EA580C,#C2410C','#DC2626,#B91C1C','#64748B,#475569','mask:var(--ic)','[data-a$="del"]','.btn-cancel','data:image/svg+xml'])assert.ok(css.includes(k),k);
+ const nav=css.slice(css.indexOf('.bn button[data-tb].on'));assert.ok(nav.includes('linear-gradient(100deg,#6366F1,#7E22CE)')&&nav.includes('@keyframes ledGlowV'));
+ const fam=css.slice(0,css.indexOf('.bn button[data-tb].on'));assert.ok(!fam.includes('#6366F1')&&!fam.includes('#7E22CE'));
+});
