@@ -94,3 +94,9 @@ test('2.4.2: colours use id-level specificity; group batch cancel is reachable a
  assert.ok(html.includes("bn.onclick=()=>{o.remove();cancelImportBatch(bn.dataset.id)}"));
  assert.ok(html.includes("migrateAccCodes();backfillImpBatches()"));
 });
+
+test('insurance «مشاهده لیست» opens the reports tab (data-tb=reports), never the assistant tab (rep)',()=>{
+ assert.ok(html.includes("GY=z0.y;GM=z0.m;RT='bi';const nb=document.querySelector('[data-tb=reports]')"));
+ assert.ok(!html.includes('[data-tb=rep]'));
+ assert.ok(/data-tb="rep"[^>]*>.{0,400}?دستیار هوشمند/s.test(html)&&/data-tb="reports"[^>]*>.{0,400}?گزارشات/s.test(html));
+});
