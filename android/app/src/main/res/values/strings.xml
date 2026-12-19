@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">مدرسه‌یار و ستیا</string>
+    <string name="title_activity_main">مدرسه‌یار و ستیا</string>
+    <string name="package_name">ir.schoolyar.setia</string>
+    <string name="custom_url_scheme">ir.schoolyar.setia</string>
+</resources>
