@@ -111,7 +111,7 @@ test('2.6.0 colours: green register/save, teal-blue edit/view/file, red delete, 
 });
 test('2.6.0 layout: cancel longer than save in forms, staff row action at the end, nav labels never wrap, mobile selector full width',()=>{
  const css=slice('<style id="v260-buttons">','</style>');
- for(const k of ['#mno{flex:3 1 0','#mok{flex:2 1 0','td.td-act','white-space:nowrap!important','.rep-type-sel select{display:block;width:100%'])assert.ok(css.includes(k),k);
+ for(const k of ['.fm-modal .fm-foot #mno','.fm-modal .fm-foot #mok','.staff-edit-actions button{flex:1 1 0','height:40px','td.td-act','white-space:nowrap!important','.rep-type-sel select{display:block;width:100%'])assert.ok(css.includes(k),k);assert.ok(!css.includes('flex:3 1 0'));
  assert.ok(html.includes('<td class="td-act"><button class="msb" data-a="staffpick"'));
 });
 test('2.6.0 names and roles: «کارتابل مدیریت هزینه‌ها», hidden controls for normal users, merged leave/delete dialog',()=>{
@@ -129,4 +129,39 @@ test('assistant analyses the whole question: several requests are answered one b
  const a=SetiaCore.analyze('مانده علی رضایی چقدر است و اقساط معوقش کدام‌اند؟ بدهی کلاس اول الف هم بگو',ctx);
  assert.match(a,/پرسش شما چند بخش داشت/);assert.match(a,/### ۱\)/);assert.match(a,/### ۲\)[\s\S]*علی رضایی/);assert.match(a,/### ۳\)[\s\S]*کلاس: اول الف/);
  assert.equal(SetiaCore.analyze('بدهی کلاس اول الف',ctx),SetiaCore.analyzeOne('بدهی کلاس اول الف',ctx));
+});
+
+test('2.6.2: transaction tabs use the main-menu teal; «ثبت مطالبه» green, «ثبت هزینه» red',()=>{
+ const css=slice('<style id="v262-tabs-submit">','</style>');
+ for(const k of ['#t_tx .sgm>button.g.on','linear-gradient(100deg,#2DD4BF,#0F766E)','button[data-a="radd"]','linear-gradient(100deg,#34D399,#047857)','button[data-a="eadd"]','linear-gradient(100deg,#FB7185,#BE123C)'])assert.ok(css.includes(k),k);
+ assert.ok(html.includes('data-a="radd"')&&html.includes('data-a="eadd"'));
+});
+
+test('manual-document expenses appear in the expense report and totals; void ones count as zero',()=>{
+  const {S,api,ctx}=app();api.ensurePeriods();
+  api.jr('1405/02/01','افتتاح',[['cash',1000,0],['eq',0,1000]],'','account-open:cash');
+  const n=api.jr('1405/03/01','سند دستی — کارمزد بانک',[['e:اجاره',80,0],['cash',0,80]],'','manual:t1',{ty:'دستی'});
+  assert.ok(n);
+  vm.runInContext(slice('function manualExpRows(){','function managerReport')+';this.mex=manualExpRows',ctx);
+  const rows=ctx.mex();assert.equal(rows.length,1);assert.equal(rows[0].a,80);assert.equal(rows[0].head,'اجاره');assert.match(rows[0].n,/سند دستی/);
+  api.jVoid(n,'اشتباه');assert.equal(ctx.mex().length,0);
+  assert.ok(html.includes('.concat(manualExpRows()).concat((S.payroll||[])')&&html.includes('+manualExpRows().reduce((a,x)=>a+x.a,0)+payroll.reduce('));
+});
+test('2.7.0 account-creation form: compact two-pane layout keeps every field id and the 3 stages',()=>{
+  const reg=slice('function register(done){','function login(done){');
+  for(const id of ['hxsc','hxph','hxf','hxn','hxm','hxe','hx1','hx2','hxmsg','hxgo'])assert.equal((reg.match(new RegExp('id=\\\\"'+id+'\\\\"','g'))||[]).length,1,id);
+  for(const v of ['p','m1','m2'])assert.ok(reg.includes('type=\\"checkbox\\" value=\\"'+v+'\\"'),v);
+  assert.ok(reg.includes('class=\\"hxc regcard\\"')&&reg.includes('class=\\"regside\\"')&&reg.includes('class=\\"rgrid\\"')&&reg.includes("'+PWA+'"));
+  const css=slice('<style id="v270-register">','</style>');
+  for(const k of ['.rgrid{display:grid;grid-template-columns:1fr 1fr','.regside','@media (max-width:760px)','grid-template-columns:minmax(250px,320px) 1fr'])assert.ok(css.includes(k),k);
+});
+
+test('2.7.1 account-creation form: slogan, ordered feature list, phone before email with captions under icons, no footer/sub lines, teal register button, spectrum page',()=>{
+  const reg=slice('function register(done){','function login(done){');
+  assert.ok(reg.includes('حساب دقیق و مدیریت آسان')&&!reg.includes('چند اطلاعات ساده')&&!reg.includes('فراموش کردید')&&!reg.includes('regfoot')&&!reg.includes('<h2>مدرسه‌یار'));
+  const feats=[...reg.matchAll(/<li><i>.*?<\/i><b>(.*?)<\/b><\/li>/g)].map(m=>m[1]);
+  assert.deepEqual(feats.slice(0,6),['حسابداری بر پایه اصول درست','شهریه و اقساط دانش‌آموزان','وارد کردن گروهی اطلاعات دانش‌آموزان از فایل اکسل به همراه شهریه','صدور هشدار برای اقساط معوق','ارسال پیام به والدین','دستیار هوشمند']);
+  assert.ok(reg.indexOf('a-phone')<reg.indexOf('a-email')&&reg.includes('rcapbox')&&reg.includes('<em>شماره همراه</em>')&&reg.includes('<em>ایمیل</em>'));
+  const css=slice('<style id="v270-register">','</style>');
+  for(const k of ['"name photo" "pw1 photo" "pw2 photo" "phone email"','linear-gradient(100deg,#2DD4BF,#0F766E)','linear-gradient(100deg,#0EA5E9 0%,#2DD4BF 28%,#34D399 52%,#A3E635 76%,#FACC15 100%)','padding:4px 10px!important','.hxo.hxreg:before','.hxo.hxreg:after'])assert.ok(css.includes(k),k);
 });

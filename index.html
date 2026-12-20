@@ -1398,67 +1398,6 @@ body.role-user :is([data-a="pdel"],[data-a="gbdel"],[data-a="fdel"],[data-a="ede
  :root:root .hxo.hxreg .hxph{height:96px}
 }
 </style>
-<style id="v272-dashboard-redesign">
-/* ===== dashboard redesign: brand-green hero + ring chart, four finance cards, clean grade list ===== */
-:root:root:root:root:root:root:root:root:root #t_dash .dsh{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:2px 0 16px}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-hero{display:flex;align-items:center;gap:18px;background:#0D4A3A!important;color:#fff;border-radius:18px;padding:18px;min-width:0}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-ring{position:relative;width:112px;height:112px;flex:none}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-ring circle{fill:none;stroke-width:12}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-ring .rt{stroke:rgba(255,255,255,.12)}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-ring .sg1{stroke:#3DDC97}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-ring .sg2{stroke:#7DB9F2}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-ring .sg3{stroke:#FF7F66}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-rc b{font-size:26px;font-weight:700;color:#fff}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-rc span{font-size:11px;color:#A8D6C3}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-hm{flex:1;min-width:0}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-hm>span{display:block;font-size:12px;color:#A8D6C3}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-hm>b{display:block;font-size:21px;font-weight:700;color:#fff;line-height:1.6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-hm>b small{font-size:12px;font-weight:400;color:#A8D6C3}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-chips span{font-size:12px;background:rgba(255,255,255,.14);color:#fff;padding:2px 11px;border-radius:12px}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k{background:#fff!important;border:1px solid #DDE8E1!important;border-radius:16px!important;padding:12px 14px!important;min-width:0;box-shadow:none!important;display:block!important;text-align:right!important}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k .ki{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;margin-bottom:6px}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k .ki svg{width:18px;height:18px}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k .kl{display:block;font-size:12px;line-height:1.6;color:#6B8579}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k .kv{display:block;font-size:17px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.g .ki{background:#DDF3E7;color:#0D6B4D}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.g .kv{color:#0D6B4D}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.b .ki{background:#E0EEFB;color:#1D5F9E}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.b .kv{color:#1D5F9E}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.r{background:#FFF1ED!important;border-color:#F6CDC2!important}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.r .ki{background:#FFD9CF;color:#B23A24}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.r .kl{color:#9C4A3A}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.r .kv{color:#B23A24}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.a .ki{background:#FCEFCF;color:#8A5A00}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-k.a .kv{color:#8A5A00}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-u{grid-column:1/-1;font-size:12px;color:#6B8579;text-align:left;margin:-2px 4px 0}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd{background:#fff!important;border:1px solid #DDE8E1!important;border-radius:16px!important;box-shadow:none!important;margin:0 0 10px!important;padding:0!important;overflow:hidden}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd[open]{background:#fff!important;border-color:#BFD8CA!important;box-shadow:none!important}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd>summary{display:flex!important;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 14px 14px!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;list-style:none;cursor:pointer;position:relative}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd>summary::-webkit-details-marker{display:none}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd[open]>summary{background:#F4F9F6!important;box-shadow:none!important}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:12px;background:#DDF3E7;color:#0D6B4D;font-weight:700;flex:none}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-m{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.55}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-m b{font-size:15px;font-weight:700;color:#17332A}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-m small{display:block;font-size:12px;font-weight:400;color:#6B8579}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-p{font-weight:700;font-size:15px;color:#17332A;font-variant-numeric:tabular-nums}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-c{font-size:12px;font-weight:500;padding:1px 9px;border-radius:10px;white-space:nowrap;background:#FDE8E2;color:#B23A24}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-d{flex:1 1 100%;order:8;font-size:12px;color:#6B8579;margin-top:-4px}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-bar{flex:1 1 100%;order:9;height:5px;border-radius:3px;background:#E3ECE6;overflow:hidden}
-:root:root:root:root:root:root:root:root:root #t_dash .gd-bar i{display:block;height:100%;border-radius:3px;background:#1FA86E}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd>.cc2{background:#F4F9F6!important;border:0!important;border-top:1px solid #E3ECE6!important;border-radius:0!important;margin:0!important;box-shadow:none!important;padding:10px 14px!important}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd[open]>.cc2{background:#F4F9F6!important}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd>.cc2 .cr1{font-size:14px;color:#17332A}
-:root:root:root:root:root:root:root:root:root #t_dash details.gd>.cc2 .cr2{font-size:13px;color:#4C6A5C}
-@media (max-width:420px){
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-hero{gap:14px;padding:16px}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-ring{width:100px;height:100px}
-:root:root:root:root:root:root:root:root:root #t_dash .dsh-hm>b{font-size:18px}
-}
-</style>
 </head><body>
 <script>
 /* Detect operating system and choose the matching application shell.
@@ -2129,8 +2068,8 @@ document.addEventListener('click',e=>{if(!navByMsg&&e.target.closest&&e.target.c
 // Close the reports flyout whenever the user navigates to another main section.
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tb]');if(!b||b.dataset.tb==='reports')return;const nav=document.getElementById('nav-report-links');if(nav)nav.open=false},true);
 function dashGrades(){let h='';
- S.grades.forEach((g,gx)=>{const cs=S.classes.filter(c=>c.gid===g.id),ids=new Set(cs.map(c=>c.id)),x=cs.reduce((a,c)=>{const y=sumC(c.id);a.n+=y.n;a.tot+=y.tot;a.paid+=y.paid;a.rem+=y.rem;return a},{n:0,tot:0,paid:0,rem:0}),pc=x.tot>0?Math.min(100,Math.max(0,Math.round(x.paid/x.tot*100))):0,lc=S.students.filter(s=>ids.has(s.cid)&&dueCount(s)>0).length;
-  h+='<details class="gd" data-g="'+g.id+'"'+(openG.has(g.id)?' open':'')+'><summary><span class="gd-i">'+fa(gx+1)+'</span><span class="gd-m"><b>'+esc(g.name)+'</b><small>'+fa(x.n)+' دانش‌آموز · '+fa(cs.length)+' کلاس</small></span><span class="gd-p">'+fa(pc)+'٪</span>'+(lc?'<span class="gd-c">'+fa(lc)+' معوق</span>':'')+'<span class="dues-chevron" aria-hidden="true"><i></i></span><span class="gd-d">پرداختی پایه: '+money(x.paid)+' · مانده بدهی: <span class="late">'+money(x.rem)+'</span></span><span class="gd-bar"><i style="width:'+pc+'%"></i></span></summary>';
+ S.grades.forEach(g=>{const cs=S.classes.filter(c=>c.gid===g.id),x=cs.reduce((a,c)=>{const y=sumC(c.id);a.n+=y.n;a.paid+=y.paid;a.rem+=y.rem;return a},{n:0,paid:0,rem:0});
+  h+='<details class="gd" data-g="'+g.id+'"'+(openG.has(g.id)?' open':'')+'><summary><span class="gt">'+esc(g.name)+' — '+fa(x.n)+' دانش‌آموز · '+fa(cs.length)+' کلاس<small>پرداختی پایه: '+money(x.paid)+'</small><small>مانده بدهی پایه: <span class="late">'+money(x.rem)+'</span></small></span><span class="dues-chevron" aria-hidden="true"><i></i></span></summary>';
   cs.forEach(c=>{const y=sumC(c.id),o=openC.has(c.id);h+='<div class="cc2" data-a="cx" data-id="'+c.id+'"><div class="cr1"><b>'+esc(c.name)+'</b> — تعداد دانش‌آموز: '+fa(y.n)+'</div><div class="cr2"><span>پرداختی کلاس: '+money(y.paid)+'</span><span>مانده بدهی کلاس: <span class="late">'+money(y.rem)+'</span></span><button class="wb">'+(o?'بستن فهرست':'فهرست دانش‌آموزان')+'</button></div>'+(o?'<div data-a="nop" style="cursor:default;clear:both">'+(S.students.filter(s=>s.cid===c.id).map(s=>stuCard(s,!MOBILE_ED)).join('')||'<p class="hint">دانش‌آموزی ثبت نشده است.</p>')+'</div>':'')+'</div>'});h+='</details>'});return h}
 function dashList(){const q=en(dashQ).trim(),hit=x=>[x.nid,x.sn,x.name].some(v=>en(v||'').includes(q));if(dashSel){const c=stu(dashSel);if(c&&hit(c))return'<button class="hxg" data-a="dclear">بستن پرونده مالی</button>'+stuCard(c,!MOBILE_ED);dashSel=null}const all=S.students.filter(hit),L=all.slice(0,30);return'<p class="hint">'+fa(all.length)+' دانش‌آموز پیدا شد'+(all.length>30?' — فقط ۳۰ مورد اول؛ جستجو را دقیق‌تر کنید':'')+'. یکی را برای دیدن پرونده مالی انتخاب کنید.</p>'+(L.length?L.map(x=>'<div class="sc srow" data-a="dpick" data-id="'+x.id+'"><div class="scr"><b>'+esc(x.name)+'</b><span class="hint">'+esc(cname(x.cid))+'</span></div><div class="hint">ش ملی: '+fd(esc(x.nid||'—'))+'</div></div>').join(''):'<p class="hint">دانش‌آموزی پیدا نشد.</p>')}
 function dashMain(){return dashQ.trim()?dashList():dashGrades()}
@@ -2447,10 +2386,7 @@ setInterval(()=>{try{envUpd()}catch(e){}},600000);
 const TT=t=>'<div class="ttl"><span class="tl">'+t+'</span>'+(t==='داشبورد'?dsBox():'')+'</div>';
 function payrollCost(x){if(!x)return 0;if(x.gross!=null)return (Number(x.gross)||0)+(Number(x.employerInsurance)||0)+(Number(x.unemploymentInsurance)||0);const p=x.ps||{},gross=(Number(p.pb)||0)+(Number(p.pa)||0)+(Number(p.po)||0);return gross+(Number(p.er)||0)+(Number(p.un)||0)}
 function rDash(){let n=0,tot=0,paid=0,od=0;S.students.forEach(s=>{const t=stats(s.id);n++;tot+=t.tot-(t.dorm||0);paid+=t.paid+t.cr;od+=t.od});const payroll=S.payroll||[],legacyPayroll=(S.exp||[]).filter(x=>x.head===PAYS&&!payroll.some(p=>p.emp===x.emp&&p.d===x.d)),ex=S.exp.filter(x=>x.head!==PAYS).reduce((a,x)=>a+(Number(x.a)||0),0)+manualExpRows().reduce((a,x)=>a+x.a,0)+payroll.reduce((a,x)=>a+payrollCost(x),0)+legacyPayroll.reduce((a,x)=>a+payrollCost(x),0),searching=!!dashQ.trim();
- const rate=tot>0?Math.min(100,Math.max(0,Math.round(paid/tot*100))):0,unc=Math.max(0,tot-paid),pdC=Math.min(paid,Math.max(tot,0)),odC=Math.min(od,Math.max(0,tot-pdC)),ndC=Math.max(0,tot-pdC-odC),sgm=tot>0?[pdC/tot*100,ndC/tot*100,odC/tot*100]:[0,0,0];let sg0=0;
- const ring=sgm.map((v,k)=>{const e=v>0?'<circle class="sg sg'+(k+1)+'" cx="50" cy="50" r="40" pathLength="100" stroke-dasharray="'+v.toFixed(2)+' 100" stroke-dashoffset="'+(-sg0).toFixed(2)+'"/>':'';sg0+=v;return e}).join('');
- const dic=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>',dk=(c,l,v,p)=>'<div class="dsh-k '+c+'"><span class="ki">'+dic(p)+'</span><span class="kl">'+l+'</span><b class="kv">'+money(v)+'</b></div>';
- const summary=searching?'':'<div class="dsh"><section class="dsh-hero" aria-label="وضعیت وصول مطالبات"><div class="dsh-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rt" cx="50" cy="50" r="40"/>'+ring+'</svg><div class="dsh-rc"><b>'+fa(rate)+'٪</b><span>وصول شده</span></div></div><div class="dsh-hm"><span>مجموع مطالبات</span><b>'+money(tot)+' <small>ریال</small></b><div class="dsh-chips"><span>'+fa(n)+' دانش‌آموز</span><span>'+fa(S.classes.length)+' کلاس</span></div></div></section><section class="dsh-cards">'+dk('g','مجموع مطالبات وصول‌شده',paid,'<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>')+dk('b','مجموع مطالبات وصول‌نشده',unc,'<path d="M6 3h12M6 21h12M7 3v3.5L12 12l-5 5.5V21M17 3v3.5L12 12l5 5.5V21"/>')+dk('r','مجموع مطالبات سررسید گذشته',od,'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.01"/>')+dk('a','جمع هزینه‌ها',ex,'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')+'<div class="dsh-u">مبالغ به ریال</div></section></div>';
+ const summary=searching?'':'<div class="kp"><div><span>تعداد دانش‌آموزان</span><b>'+fa(n)+'</b></div><div><span>تعداد کلاس‌ها</span><b>'+fa(S.classes.length)+'</b></div><div><span>مجموع مطالبات وصول‌شده</span><b class="kg">'+money(paid)+'</b></div><div><span>مجموع مطالبات وصول‌نشده</span><b class="kb">'+money(tot-paid)+'</b></div><div><span>مجموع مطالبات سررسید گذشته</span><b class="late">'+money(od)+'</b></div><div><span>جمع هزینه‌ها</span><b>'+money(ex)+'</b></div></div>';
  const install=searching?'':(dip?'<button class="hxb" data-a="inst">نصب برنامه روی گوشی یا رایانه</button>':'');
  let h=TT('داشبورد')+'<div class="dash">'+acctBanner()+summary+install+'<div id="dsmain">'+dashMain()+'</div>';
  $('t_dash').innerHTML=h+'</div>';dashHide()}
