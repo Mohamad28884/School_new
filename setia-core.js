@@ -148,16 +148,25 @@
   const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
   const STOP = new Set(['از', 'به', 'در', 'را', 'با', 'برای', 'که', 'چقدر', 'چی', 'چه', 'کدام', 'کن', 'کنه', 'است', 'هست', 'بود', 'شده', 'می', 'شود', 'بده', 'بگو', 'لطفا', 'لطفاً', 'مدرسه', 'ثبت', 'اطلاعات', 'برنامه']);
 
-  function matchingPeriod(date, q) {
-    const d = toAscii(date || '').replace(/-/g, '/');
-    const year = (q.match(/(?:^|\D)((?:13|14)\d{2})(?:\D|$)/) || [])[1];
-    if (year && !d.startsWith(year + '/')) return false;
-    const monthIndex = MONTHS.findIndex(m => q.includes(normalize(m)));
-    if (monthIndex >= 0) {
-      const m = (d.split('/')[1] || '').padStart(2, '0');
-      if (Number(m) !== monthIndex + 1) return false;
+  function matchingPeriod(date, q, todayDate) {
+    const qn = normalize(q || '');
+    const d = dateParts(date);
+    if (!d || d.m < 1 || d.m > 12 || d.d < 1 || d.d > 31) return false;
+    const year = (qn.match(/(?:^|\D)((?:13|14)\d{2})(?:\D|$)/) || [])[1];
+    if (year && d.y !== Number(year)) return false;
+    const relative = /ماه جاری|این ماه|همین ماه|ماه حاضر|ماه فعلی|ماه گذشته|ماه قبل|ماه پیش/.test(qn);
+    if (relative) {
+      const today = dateParts(todayDate);
+      if (!today || today.m < 1 || today.m > 12) return false;
+      let targetYear = today.y, targetMonth = today.m;
+      if (/ماه گذشته|ماه قبل|ماه پیش/.test(qn)) {
+        targetMonth--;
+        if (targetMonth < 1) { targetMonth = 12; targetYear--; }
+      }
+      return d.y === targetYear && d.m === targetMonth;
     }
-    return true;
+    const monthIndex = MONTHS.findIndex(m => qn.includes(normalize(m)));
+    return monthIndex < 0 || d.m === monthIndex + 1;
   }
 
   function personMatches(q, records, key) {
@@ -232,7 +241,7 @@
       }
     }
     let pays = (Array.isArray(student.dues) ? student.dues.flatMap(d => (d.installments || []).flatMap(i => (i.payments || []).map(p => ({ ...p, category: d.category, installment: i.label })))) : []);
-    if (/\d{4}|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند/.test(question)) pays=pays.filter(p=>matchingPeriod(p.date,question));
+    if (/\d{4}|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|ماه جاری|این ماه|همین ماه|ماه گذشته|ماه قبل|ماه پیش/.test(normalize(question))) pays=pays.filter(p=>matchingPeriod(p.date,question,ctx.today));
     const payLimit=detailLimit(question,pays.length,8); pays=pays.slice(-payLimit).reverse();
     if (pays.length && /پرداخت|دریافت|رسید|تراکنش|واریز/.test(question)) lines.push('**پرداخت‌های ثبت‌شدهٔ اخیر**', ...pays.map(p => `• ${p.date || 'بدون تاریخ'} — ${p.category} — ${money(p.amount)} — ${p.method || 'روش ثبت نشده'}${p.refund ? ' (عودت)' : ''}`));
     if (!dues.length) lines.push('برای این دانش‌آموز ریز مطالبه‌ای در داده‌های قابل‌دسترسی ثبت نشده است.');
@@ -245,7 +254,7 @@
     if (/حقوق|دستمزد|مزایا|بیمه|پرداخت/.test(question)) {
       lines.push(`حقوق پایهٔ ماهانهٔ ثبت‌شده: ${money(employee.baseSalary)}`, `مزایای ثابت ثبت‌شده: ${money(employee.allowances)}`, ...(number(employee.responsibility)>0 ? [`حق مسئولیت ثبت‌شده: ${money(employee.responsibility)}`] : []), `وضعیت بیمه: ${employee.insured ? 'مشمول بیمه' : 'غیرمشمول بیمه'}`);
       let pay = (context.expenses || []).filter(x => normalize(x.employee) === normalize(employee.name) && x.payroll);
-      if (/\d{4}|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند/.test(question)) pay=pay.filter(x=>matchingPeriod(x.date,question));
+      if (/\d{4}|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|ماه جاری|این ماه|همین ماه|ماه گذشته|ماه قبل|ماه پیش/.test(normalize(question))) pay=pay.filter(x=>matchingPeriod(x.date,question,context.today));
       const payrollLimit=detailLimit(question,pay.length,6); pay=pay.slice(-payrollLimit);
       const fiches = payrollRows(context).filter(r => normalize(r.employee) === normalize(employee.name)).sort((a, b) => number(b.year) * 13 + number(b.month) - (number(a.year) * 13 + number(a.month)));
       if (fiches.length) lines.push('**فیش‌های حقوقی ثبت‌شده**', ...fiches.slice(0, detailLimit(question, fiches.length, 6)).map(r => `• ${monthName(r.year + '/' + r.month)}: ناخالص ${money(r.gross)}؛ خالص ${money(r.net)}؛ ${r.status === 'paid' ? 'پرداخت‌شده' : 'منتظر پرداخت'}`));
@@ -291,7 +300,7 @@
     const sources = [];
     if (wantsExpenses || both) (context.expenses || []).forEach(x => sources.push({ type: 'هزینه', date: x.date, amount: x.amount, category: x.category, detail: x.employee ? 'کارمند: ' + x.employee : '' }));
     if (wantsIncome || both) (context.payments || []).forEach(x => sources.push({ type: x.refund ? 'عودت' : 'دریافت', date: x.date, amount: x.amount, category: x.category, detail: [x.student, x.class, x.method].filter(Boolean).join(' — ') }));
-    let rows = sources.filter(x => matchingPeriod(x.date, q));
+    let rows = sources.filter(x => matchingPeriod(x.date, q, context.today));
     const cats = [...new Set(rows.map(x => x.category).filter(Boolean))];
     const cat = cats.find(x => q.includes(normalize(x)));
     if (cat) rows = rows.filter(x => x.category === cat);
@@ -476,10 +485,11 @@
     if (!names.length) return null;
     const words = new Set(q.split(' '));
     const toks = n => normalize(n).split(' ').filter(x => x && x !== '-');
-    let hit = names.filter(n => { const t = toks(n); return t.length > 1 && t.every(x => words.has(x)); });
+    const explicitClass = /(?:^| )(?:پایه|کلاس)(?: |$)/.test(q);
+    let hit = names.filter(n => { const t = toks(n); return t.length > 1 && t.every(x => words.has(x)) || t.length === 1 && explicitClass && words.has(t[0]); });
     if (hit.length) return { label: hit.join('، '), match: c => hit.includes(c) };
     const grades = [...new Set(names.map(n => n.split(' - ')[0]))];
-    hit = grades.filter(g => { const t = toks(g); return t.length && t.every(x => words.has(x)); });
+    hit = grades.filter(g => { const t = toks(g); return t.length > 1 && t.every(x => words.has(x)) || t.length === 1 && explicitClass && words.has(t[0]); });
     if (!hit.length) {
       const ord = Object.keys(ORDINALS).find(o => new RegExp('(?:پایه|کلاس) ' + o + '(?: |$)').test(q));
       if (ord) hit = grades.filter(g => toks(g).includes(ord));
@@ -520,7 +530,10 @@
       const usePaid = /پرداختی|پرداخت کرده|داده اند|دریافتی/.test(q);
       const key = usePaid ? 'paid' : useOverdue ? 'overdue' : 'remaining';
       const word = { paid: 'پرداختی', overdue: 'معوق', remaining: 'مانده' }[key];
-      f.filters.push(word + (amt.op === 'gt' ? ' بیشتر از ' : ' کمتر از ') + money(amt.value));
+      const comparator = amt.op === 'gt'
+        ? (amt.inclusive ? ' حداقل ' : ' بیشتر از ')
+        : (amt.inclusive ? ' حداکثر ' : ' کمتر از ');
+      f.filters.push(word + comparator + money(amt.value));
       f.pred.push(x => amt.op === 'gt' ? (amt.inclusive ? number(x[key]) >= amt.value : number(x[key]) > amt.value) : (amt.inclusive ? number(x[key]) <= amt.value : number(x[key]) < amt.value && number(x[key]) > 0));
       f.amount = amt;
     }
@@ -1028,18 +1041,23 @@
     const inc = incomeRows(ctx).filter(x => normalize(x.category) === head.n);
     const exp = expenseRows(ctx).filter(x => normalize(x.category) === head.n);
     const per = periodsOf(q, ctx, inc.concat(exp));
-    const p = per[0] || null;
-    const I = inc.filter(x => !p || inPeriod(x.date, p)), E = exp.filter(x => !p || inPeriod(x.date, p));
-    const out = [`**گزارش سرفصل «${head.h}»${p ? ' — ' + p.label : ' — کل دوره'}**`];
-    const iT = I.reduce((a, x) => a + x.amount, 0), eT = E.reduce((a, x) => a + x.amount, 0);
-    if (I.length || !E.length) out.push(`دریافتی‌ها: ${money(iT)} در ${faCount(I.length)} تراکنش`);
-    if (E.length || !I.length) out.push(`هزینه‌ها: ${money(eT)} در ${faCount(E.length)} مورد`);
-    if (!I.length && !E.length) out.push('در این بازه تراکنشی برای این سرفصل ثبت نشده است.');
+    const targets = per.length ? per : [null];
+    const out = [], selectedIncome = [], selectedExpenses = [];
+    targets.forEach(p => {
+      const I = inc.filter(x => !p || inPeriod(x.date, p)), E = exp.filter(x => !p || inPeriod(x.date, p));
+      selectedIncome.push(...I); selectedExpenses.push(...E);
+      const label = p ? p.label : 'کل دوره';
+      out.push(`**گزارش سرفصل «${head.h}» — ${label}**`);
+      const iT = I.reduce((a, x) => a + x.amount, 0), eT = E.reduce((a, x) => a + x.amount, 0);
+      if (I.length || !E.length) out.push(`دریافتی‌ها: ${money(iT)} در ${faCount(I.length)} تراکنش`);
+      if (E.length || !I.length) out.push(`هزینه‌ها: ${money(eT)} در ${faCount(E.length)} مورد`);
+      if (!I.length && !E.length) out.push('در این بازه تراکنشی برای این سرفصل ثبت نشده است.');
+    });
     const dues = (ctx.students || []).reduce((a, s) => { const d = dueSum(s, new RegExp(head.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))); return { assessed: a.assessed + d.assessed, paid: a.paid + d.paid, remaining: a.remaining + d.remaining }; }, { assessed: 0, paid: 0, remaining: 0 });
     if (dues.assessed > 0) out.push(`وضعیت مطالبات این سرفصل (کل دوره): مطالبه ${money(dues.assessed)} | دریافتی ${money(dues.paid)} | مانده ${money(dues.remaining)} | وصول ${percent(dues.paid, dues.assessed)}`);
-    const byM = new Map(); I.concat(E).forEach(x => { const d = dateParts(x.date); if (d) { const k = d.y + '/' + d.m; byM.set(k, (byM.get(k) || 0) + x.amount); } });
-    if (!p && byM.size > 1) out.push('**به تفکیک ماه**', ...[...byM.entries()].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).map(([k, v]) => `• ${monthName(k)}: ${money(v)}`));
-    const last = I.concat(E).filter(x => x.date).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, detailLimit(q, I.length + E.length, 5));
+    const byM = new Map(); selectedIncome.concat(selectedExpenses).forEach(x => { const d = dateParts(x.date); if (d) { const k = d.y + '/' + d.m; byM.set(k, (byM.get(k) || 0) + x.amount); } });
+    if (!per.length && byM.size > 1) out.push('**به تفکیک ماه**', ...[...byM.entries()].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).map(([k, v]) => `• ${monthName(k)}: ${money(v)}`));
+    const last = selectedIncome.concat(selectedExpenses).filter(x => x.date).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, detailLimit(q, selectedIncome.length + selectedExpenses.length, 5));
     if (last.length) out.push('**آخرین ثبت‌ها**', ...last.map(x => `• ${x.date}: ${money(x.amount)}${x.student ? ' — ' + x.student : ''}${x.employee ? ' — ' + x.employee : ''}`));
     return out.join('\n');
   }
@@ -1123,6 +1141,7 @@
     const expenses = Array.isArray(ctx.expenses) ? ctx.expenses : [];
     const staff = Array.isArray(ctx.staff) ? ctx.staff : [];
     if (!q) return 'لطفاً پرسش خود را بنویسید؛ برای هر پرسش، بر پایهٔ اطلاعات موجود پاسخ می‌دهم یا دقیقاً می‌گویم کدام داده ثبت نشده است.';
+    if (/ماه جاری|این ماه|همین ماه|ماه حاضر|ماه فعلی|ماه گذشته|ماه قبل|ماه پیش/.test(q) && /هزینه|خرج|مخارج|مصرف|حقوق|درآمد|دریافت|واریز|شهریه|پرداخت|تراکنش|فیش/.test(q) && !jToday(ctx)) return 'برای تشخیص «ماه جاری/گذشته» تاریخ امروز در دادهٔ برنامه موجود نیست؛ لطفاً نام ماه یا سال و ماه را صریح بنویسید.';
     if (/(?:چه|چی) (?:کار ?هایی|کارا|سوال ?هایی|پرسش ?هایی|چیزهایی).*(?:بلدی|بلد|می ?توانی|میتونی|از تو|برمی ?آید|برمیاد|انجام می ?دهی)|قابلیت ?ها|امکانات|^راهنما$|^کمک$|چطور (?:می ?توانم|میتونم) از تو/.test(q)) return capabilities();
     if (FOLLOW_UP.test(q)) {
       const who = lastPersonFromHistory(history, q, ctx);
@@ -1188,11 +1207,11 @@
       return 'نام واردشده با چند کارمند تطبیق دارد: ' + namedStaff.slice(0,6).map(x => `${x.name} (${x.position || 'سمت ثبت نشده'})`).join('، ') + '. لطفاً سمت یا نام کامل را مشخص کنید.';
     }
 
-    if (!/روند|مقایسه|ماهانه|ماه قبل|ماه های اخیر|اخیر|گذشته|تغییر/.test(q) && /تراکنش|تاریخ|(?:^| )روز(?: |$)|ماه|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|کارت|نقد|واریز|پرداخت|دریافت/.test(q)) {
+    if (!/روند|مقایسه|ماهانه|ماه های اخیر|اخیر|تغییر/.test(q) && /تراکنش|تاریخ|(?:^| )روز(?: |$)|ماه|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|کارت|نقد|واریز|پرداخت|دریافت/.test(q)) {
       const answer=transactionsAnswer(q,ctx); if(answer)return answer;
     }
-    if (/روند|مقایسه|ماهانه|ماه قبل|ماه های اخیر|اخیر|گذشته|تغییر/.test(q) && /هزینه|خرج|مصرف|مخارج/.test(q)) return monthlyAnswer(ctx);
-    if (/روند|مقایسه|ماهانه|ماه قبل|ماه های اخیر|اخیر|گذشته|تغییر/.test(q) && /درآمد|دریافت|وصول/.test(q)) {
+    if (/روند|مقایسه|ماهانه|ماه های اخیر|اخیر|تغییر/.test(q) && /هزینه|خرج|مصرف|مخارج/.test(q)) return monthlyAnswer(ctx);
+    if (/روند|مقایسه|ماهانه|ماه های اخیر|اخیر|تغییر/.test(q) && /درآمد|دریافت|وصول/.test(q)) {
       const months = sortedMonths(ctx.incomeByMonth);
       if (months.length < 2) return months.length ? `فقط یک ماه دارای دریافت ثبت شده است: ${monthName(months[0].key)}، ${money(months[0].amount)}.` : 'اطلاعات ماهانهٔ دریافت‌ها برای مقایسه ثبت نشده است.';
       const a=months[months.length-2],b=months[months.length-1],delta=b.amount-a.amount;
@@ -1205,7 +1224,7 @@
     }
     if (/بیشترین بدهی|بدهی بالا|بدهکارترین/.test(q)) return debtAnswer(q,ctx);
     if (/جمع حقوق|مجموع حقوق|کل حقوق|حقوق کارکنان/.test(q)) {
-      const pays=(ctx.expenses||[]).filter(x=>x.payroll);const total=pays.reduce((a,x)=>a+number(x.payroll.netPaid||x.amount),0);
+      const pays=(ctx.expenses||[]).filter(x=>x.payroll);const total=pays.reduce((a,x)=>a+number(x.payroll.netPaid != null ? x.payroll.netPaid : x.amount),0);
       return `**جمع پرداخت‌های حقوق ثبت‌شده**\nتعداد فیش/تراکنش: ${pays.length}\nجمع خالص پرداختی ثبت‌شده: ${money(total)}\nاین مبلغ مربوط به تراکنش‌های ثبت‌شده در زمینهٔ فعلی است.`;
     }
     const classStats = classAnswer(q, ctx);
@@ -1306,7 +1325,7 @@
     const cleanMap = source => {
       const out = {};
       if (!source || typeof source !== 'object' || Array.isArray(source)) return out;
-      Object.entries(source).slice(0, 100).forEach(([key, value]) => { out[String(key).slice(0, 60)] = Math.max(0, number(value)); });
+      Object.entries(source).slice(0, 100).forEach(([key, value]) => { out[String(key).slice(0, 60)] = number(value); });
       return out;
     };
     const byClass = new Map();
