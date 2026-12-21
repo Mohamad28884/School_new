@@ -147,21 +147,37 @@ test('manual-document expenses appear in the expense report and totals; void one
   api.jVoid(n,'اشتباه');assert.equal(ctx.mex().length,0);
   assert.ok(html.includes('.concat(manualExpRows()).concat((S.payroll||[])')&&html.includes('+manualExpRows().reduce((a,x)=>a+x.a,0)+payroll.reduce('));
 });
-test('2.7.0 account-creation form: compact two-pane layout keeps every field id and the 3 stages',()=>{
-  const reg=slice('function register(done){','function login(done){');
-  for(const id of ['hxsc','hxph','hxf','hxn','hxm','hxe','hx1','hx2','hxmsg','hxgo'])assert.equal((reg.match(new RegExp('id=\\\\"'+id+'\\\\"','g'))||[]).length,1,id);
-  for(const v of ['p','m1','m2'])assert.ok(reg.includes('type=\\"checkbox\\" value=\\"'+v+'\\"'),v);
-  assert.ok(reg.includes('class=\\"hxc regcard\\"')&&reg.includes('class=\\"regside\\"')&&reg.includes('class=\\"rgrid\\"')&&reg.includes("'+PWA+'"));
+
+test('2.8.0 account-creation form follows the approved mock-up: wave page, blue-turquoise brand card, rounded fields, captions inside phone/email, photo box, plane button',()=>{
+  const reg=slice('function register(done){','function login(done){').replace(/\\/g,'');
+  for(const id of ['hxsc','hxph','hxf','hxn','hxm','hxe','hx1','hx2','hxmsg','hxgo'])assert.equal(reg.split('id="'+id+'"').length-1,1,id);
+  for(const v of ['p','m1','m2'])assert.ok(reg.includes('type="checkbox" value="'+v+'"'),v);
+  assert.ok(reg.includes('حساب دقیق و مدیریت آسان')&&!reg.includes('چند اطلاعات ساده')&&!reg.includes('فراموش کردید')&&!reg.includes('regfoot'));
+  const feats=[...reg.matchAll(/<li><i>.*?<\/i><b>(.*?)<\/b><\/li>/g)].map(m=>m[1]);
+  assert.deepEqual(feats,['حسابداری مبتنی بر اصول صحیح مالی','مدیریت شهریه و اقساط دانش‌آموزان','ورود گروهی دانش‌آموزان و شهریه از فایل اکسل','هشدار خودکار برای اقساط معوق','ارسال پیام به اولیا','دستیار هوشمند آفلاین برای پرسش و پاسخ مالی','هزینه‌ها، حقوق و گزارش‌های مالی','امن و آفلاین؛ داده‌ها فقط روی همین دستگاه']);
+  assert.ok(reg.indexOf('a-phone')<reg.indexOf('a-email')&&reg.includes('class="rcaption">شماره همراه')&&reg.includes('class="rcaption">ایمیل')&&reg.includes('ic-cap'));
   const css=slice('<style id="v270-register">','</style>');
-  for(const k of ['.rgrid{display:grid;grid-template-columns:1fr 1fr','.regside','@media (max-width:760px)','grid-template-columns:minmax(250px,320px) 1fr'])assert.ok(css.includes(k),k);
+  for(const k of ['"name photo" "pw1 photo" "pw2 photo" "phone email"','linear-gradient(168deg,#1E7FF5 0%,#16B8EA 44%,#14E0B4 100%)','linear-gradient(90deg,#10E3B4 0%,#2B8CFF 62%,#5B5BF7 100%)','padding-right:60px!important','.rcaption{position:absolute','.hxph.has .phav','data:image/svg+xml','@media (max-width:900px)'])assert.ok(css.includes(k),k);
+  assert.ok(html.includes("av.appendChild(im);b.classList.add('has')"));
+});
+test('assistant: «لیست بیمه آذر» is answered from payroll slips, not from the transaction list; bold markers are rendered',()=>{
+  const SetiaCore=require('../setia-core.js');
+  const ctx={school:'م',summary:{},students:[],classes:[],staff:[{name:'الف',active:true,insured:true}],payments:[{date:'1405/09/24',amount:5000,category:'شهریه',student:'علی',class:'اول',method:'بانک'}],expenses:[],
+   payrollSlips:[{employee:'الف',year:1405,month:9,tax:0,employeeInsurance:700000,employerInsurance:2000000,unemploymentInsurance:300000,paid:true}],insuranceLists:[{kind:'ins',year:1405,month:9,total:3000000,doc:12}]};
+  const a=SetiaCore.analyze('لیست بیمه آذر',ctx);
+  assert.match(a,/لیست بیمه کارکنان — آذر ۱۴۰۵/);assert.match(a,/سهم کارمند: ۷۰۰,۰۰۰/);assert.match(a,/سند ۱۲/);assert.ok(!/تراکنش‌های ثبت‌شده/.test(a)&&!/ریال ریال/.test(a));
+  assert.match(SetiaCore.analyze('لیست بیمه مهر',ctx),/فیش حقوقیِ پرداخت‌شده‌ای ثبت نشده/);
+  assert.match(SetiaCore.analyze('مالیات آذر',ctx),/لیست مالیات حقوق — آذر ۱۴۰۵/);
+  assert.match(SetiaCore.analyze('تراکنش های آذر',ctx),/تراکنش‌های ثبت‌شده/);
+  assert.ok(html.includes('function setiaFmt(t)')&&html.includes("(m.role==='user'?esc(m.text):setiaFmt(m.text))")&&html.includes('payrollSlips:(S.payroll||[]).map'));
 });
 
-test('2.7.1 account-creation form: slogan, ordered feature list, phone before email with captions under icons, no footer/sub lines, teal register button, spectrum page',()=>{
-  const reg=slice('function register(done){','function login(done){');
-  assert.ok(reg.includes('حساب دقیق و مدیریت آسان')&&!reg.includes('چند اطلاعات ساده')&&!reg.includes('فراموش کردید')&&!reg.includes('regfoot')&&!reg.includes('<h2>مدرسه‌یار'));
-  const feats=[...reg.matchAll(/<li><i>.*?<\/i><b>(.*?)<\/b><\/li>/g)].map(m=>m[1]);
-  assert.deepEqual(feats.slice(0,6),['حسابداری بر پایه اصول درست','شهریه و اقساط دانش‌آموزان','وارد کردن گروهی اطلاعات دانش‌آموزان از فایل اکسل به همراه شهریه','صدور هشدار برای اقساط معوق','ارسال پیام به والدین','دستیار هوشمند']);
-  assert.ok(reg.indexOf('a-phone')<reg.indexOf('a-email')&&reg.includes('rcapbox')&&reg.includes('<em>شماره همراه</em>')&&reg.includes('<em>ایمیل</em>'));
-  const css=slice('<style id="v270-register">','</style>');
-  for(const k of ['"name photo" "pw1 photo" "pw2 photo" "phone email"','linear-gradient(100deg,#2DD4BF,#0F766E)','linear-gradient(100deg,#0EA5E9 0%,#2DD4BF 28%,#34D399 52%,#A3E635 76%,#FACC15 100%)','padding:4px 10px!important','.hxo.hxreg:before','.hxo.hxreg:after'])assert.ok(css.includes(k),k);
+test('2.8.0 header bell: golden bell beside the logo, no label, hidden without messages, count on the corner; no «پیام‌های برنامه» in the main menu; stronger cancel buttons',()=>{
+  const hdr=slice('<header class="hdr">','</header>');
+  assert.ok(hdr.includes('class="hdr-cluster"')&&hdr.includes('id="bellg"')&&!hdr.includes('پیام‌های برنامه <span')&&hdr.includes('<span class="envlabel"><span class="envn">0</span></span>'));
+  assert.ok(hdr.indexOf('hdr-logo-slot')<hdr.indexOf('hdr-env-slot'));
+  assert.ok(html.includes("move('env','hdr-env-slot');")&&html.includes('b.hidden=!n;')&&html.includes("h.classList.toggle('hasbell',!!n)"));
+  const css=slice('<style id="v281-bell-cancel">','</style>');
+  for(const k of ['.bn #bn-env-slot','.hdr-cluster','#env .envn','header.hdr.hasbell{padding-right:172px','linear-gradient(100deg,#F3CF86,#E2A93F)','#mno'])assert.ok(css.includes(k),k);
+  assert.ok(!slice('<style id="v273-ui-polish">','</style>').includes('rcapbox'));
 });

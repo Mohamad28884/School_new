@@ -293,6 +293,45 @@
     return lines.join('\n');
   }
 
+  /* ===== «لیست بیمه آذر» / «مالیات مهر» — answered from the payroll slips, never from the transaction list ===== */
+  const MONTH_NO = { 'فروردین': 1, 'اردیبهشت': 2, 'خرداد': 3, 'تیر': 4, 'مرداد': 5, 'شهریور': 6, 'مهر': 7, 'آبان': 8, 'آذر': 9, 'دی': 10, 'بهمن': 11, 'اسفند': 12 };
+  const MONTH_FA = Object.keys(MONTH_NO);
+  function insuranceAnswer(question, ctx) {
+    const q = normalize(question);
+    const wantsTax = /مالیات/.test(q) && !/بیمه|تامین اجتماعی|تأمین اجتماعی/.test(q);
+    if (!/بیمه|تامین اجتماعی|تأمین اجتماعی|مالیات/.test(q)) return null;
+    const slips = Array.isArray(ctx.payrollSlips) ? ctx.payrollSlips : [];
+    const title = wantsTax ? 'مالیات حقوق' : 'بیمه کارکنان';
+    const fa = n => String(n).replace(/\d/g, d => DIGITS[Number(d)]);
+    const monthWord = MONTH_FA.find(m => new RegExp('(^| )' + m + '( |$)').test(q));
+    const yearMatch = String(question).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).match(/\b(13\d{2}|14\d{2})\b/);
+    let month = monthWord ? MONTH_NO[monthWord] : 0, year = yearMatch ? Number(yearMatch[1]) : 0;
+    const have = slips.filter(x => x.paid);
+    if (!month && have.length) { const last = have.slice().sort((a, b) => (a.year * 13 + a.month) - (b.year * 13 + b.month)).pop(); month = last.month; year = year || last.year; }
+    if (month && !year) { const cand = have.filter(x => x.month === month).map(x => x.year); year = cand.length ? Math.max(...cand) : (have.length ? Math.max(...have.map(x => x.year)) : 0); }
+    const label = month ? `${MONTH_FA[month - 1]} ${year ? fa(year) : ''}`.trim() : '';
+    const rows = have.filter(x => x.month === month && (!year || x.year === year));
+    const insured = (ctx.staff || []).filter(x => x.active !== false && x.insured !== false).length;
+    if (!rows.length) {
+      const months = [...new Set(have.map(x => `${MONTH_FA[x.month - 1]} ${fa(x.year)}`))];
+      return `**${wantsTax ? 'مالیات' : 'لیست بیمه'}${label ? ' — ' + label : ''}**\nبرای این ماه فیش حقوقیِ پرداخت‌شده‌ای ثبت نشده است، پس ${wantsTax ? 'مالیاتی' : 'لیست بیمه‌ای'} هم قابل محاسبه نیست.` + (months.length ? `\nماه‌هایی که فیش پرداخت‌شده دارند: ${months.join('، ')}.` : '\nهنوز هیچ فیش حقوقی تأییدشده‌ای در برنامه نیست.') + (wantsTax ? '' : `\nتعداد کارکنان مشمول بیمه: ${fa(insured)} نفر.`) + '\nمسیر ثبت: حقوق، بیمه، مالیات ← پرداخت حقوق و دستمزد.';
+    }
+    const sum = k => rows.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+    const lists = (ctx.insuranceLists || []).filter(l => l.kind === (wantsTax ? 'tax' : 'ins') && l.month === month && (!year || l.year === year));
+    const lines = [`**${wantsTax ? 'لیست مالیات حقوق' : 'لیست بیمه کارکنان'} — ${label}**`, `تعداد کارکنان در لیست: ${fa(rows.length)} نفر`];
+    if (wantsTax) {
+      lines.push(`جمع مالیات: ${money(sum('tax'))}`);
+      rows.forEach((x, i) => lines.push(`${fa(i + 1)}. ${x.employee}: مالیات ${money(x.tax)}`));
+    } else {
+      const emp = sum('employeeInsurance'), er = sum('employerInsurance'), un = sum('unemploymentInsurance');
+      lines.push(`سهم کارمند: ${money(emp)} | سهم کارفرما: ${money(er)} | بیمهٔ بیکاری: ${money(un)}`, `جمع حق بیمه: ${money(emp + er + un)}`);
+      rows.forEach((x, i) => lines.push(`${fa(i + 1)}. ${x.employee}: کارمند ${money(x.employeeInsurance)} + کارفرما ${money(x.employerInsurance)} + بیکاری ${money(x.unemploymentInsurance)} = ${money((Number(x.employeeInsurance) || 0) + (Number(x.employerInsurance) || 0) + (Number(x.unemploymentInsurance) || 0))}`));
+    }
+    lines.push(lists.length ? `وضعیت: لیست این ماه تأیید و پرداخت شده است${lists[0].doc ? ' (سند ' + fa(lists[0].doc) + ')' : ''}.` : 'وضعیت: لیست این ماه هنوز تأیید و پرداخت نشده است؛ از «حقوق، بیمه، مالیات ← ' + (wantsTax ? 'لیست مالیات' : 'لیست بیمه کارکنان') + '» بسازید.');
+    if (!wantsTax) lines.push('گزارش رسمی قابل چاپ و خروجی Excel: گزارشات ← لیست بیمه.');
+    return lines.join('\n');
+  }
+
   function transactionsAnswer(q, context) {
     const wantsExpenses = /هزینه|خرج|مخارج|مصرف|حقوق|دستمزد/.test(q);
     const wantsIncome = /درآمد|دریافت|واریز|شهریه|پرداخت/.test(q);
@@ -1207,7 +1246,8 @@
       return 'نام واردشده با چند کارمند تطبیق دارد: ' + namedStaff.slice(0,6).map(x => `${x.name} (${x.position || 'سمت ثبت نشده'})`).join('، ') + '. لطفاً سمت یا نام کامل را مشخص کنید.';
     }
 
-    if (!/روند|مقایسه|ماهانه|ماه های اخیر|اخیر|تغییر/.test(q) && /تراکنش|تاریخ|(?:^| )روز(?: |$)|ماه|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|کارت|نقد|واریز|پرداخت|دریافت/.test(q)) {
+    { const ins = insuranceAnswer(question, ctx); if (ins) return ins; }
+    if (!/روند|مقایسه|ماهانه|ماه های اخیر|اخیر|تغییر|بیمه|تامین اجتماعی|تأمین اجتماعی|مالیات|فیش/.test(q) && /تراکنش|تاریخ|(?:^| )روز(?: |$)|ماه|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|کارت|نقد|واریز|پرداخت|دریافت/.test(q)) {
       const answer=transactionsAnswer(q,ctx); if(answer)return answer;
     }
     if (/روند|مقایسه|ماهانه|ماه های اخیر|اخیر|تغییر/.test(q) && /هزینه|خرج|مصرف|مخارج/.test(q)) return monthlyAnswer(ctx);
@@ -1353,7 +1393,7 @@
     };
   }
 
-  const api = { analyze, analyzeOne, splitRequests, normalize, sanitizeCloudContext, money, percent, reportIntent, resolveClasses, periodsOf };
+  const api = { analyze, analyzeOne, insuranceAnswer, splitRequests, normalize, sanitizeCloudContext, money, percent, reportIntent, resolveClasses, periodsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.SetiaCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
