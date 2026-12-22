@@ -1549,16 +1549,20 @@ body.role-user :is([data-a="pdel"],[data-a="gbdel"],[data-a="fdel"],[data-a="ede
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root :is(html,#s_pay,#t_tx,#t_dash,#t_stu,#t_staff,#t_bale,#t_cart,#t_set,#t_reports) :is(.btn-cancel,#mno):hover{filter:brightness(1.05)}
 </style>
 <style id="v282-ui-fixes">
-/* ===== 2.8.3 — header: logo and bell sit side by side in one row (the logo no longer escapes the cluster and covers the bell / text) ===== */
+/* ===== 2.8.4 — header: logo and bell sit side by side in one row ===== */
 :root:root:root:root:root body header.hdr .hdr-cluster #hdr-logo-slot .applogo{position:static!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;transform:none!important;margin:0!important;flex:0 0 auto!important}
 /* Windows: the bell icon was hidden by an older Windows-only rule */
 :root:root:root:root:root:root:root:root:root:root:root:root:root body header.hdr .hdr-cluster #env svg.bell{display:block!important;width:26px!important;height:26px!important;visibility:visible!important}
-/* Mobile: text starts to the left of logo + bell, right-aligned; year and user name close together on one line */
-:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr.hasbell{padding-right:152px!important}
+/* Mobile: text right-aligned next to logo + bell; the user name is never cut — the academic year drops to its own line when the row is full */
+:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr{padding-left:72px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr.hasbell{padding-right:140px!important}
 :root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr #hn{align-self:stretch!important;width:auto!important}
-:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .hmeta{align-self:stretch!important;gap:0 4px!important;flex-wrap:nowrap!important;min-width:0!important}
-:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .hmeta #hu{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .hmeta #hy{flex:0 0 auto!important;white-space:nowrap!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .hmeta{align-self:stretch!important;gap:0 6px!important;flex-wrap:wrap!important;min-width:0!important;justify-content:flex-start!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .hmeta #hu,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .hmeta #hy{white-space:nowrap!important;flex:0 0 auto!important;max-width:100%!important}
+/* Mobile: exit button is a fixed round button centred on the header — it can never stretch when the header grows */
+:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .global-exit{top:50%!important;bottom:auto!important;left:10px!important;right:auto!important;height:auto!important;transform:translateY(-50%)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .global-exit button{width:50px!important;height:50px!important;min-height:0!important;border-radius:50%!important;padding:0!important;display:grid!important;place-items:center!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body header.hdr .global-exit svg{width:26px!important;height:26px!important}
 </style>
 </head><body>
 <script>
@@ -1816,7 +1820,7 @@ if(H.pending())H.askPending(go);else go()},true);
 <script src="payroll-core.js"></script>
 <script>
 (async()=>{
-{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.8.3',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
+{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.8.4',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
 const licenseBootPromise=window.schoolyarBridge?window.schoolyarBridge.getLicenseState().catch(()=>null):Promise.resolve(null);
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'],SEA=['بهار','تابستان','پاییز','زمستان'];
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),en=s=>String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
