@@ -111,7 +111,7 @@
     const classes = [...byClass.entries()].sort((a, b) => b[1].amount - a[1].amount);
     const lines = [
       '**وضعیت مطالبات بر اساس اطلاعات ثبت‌شده**',
-      `دانش‌آموزان دارای مانده: ${owing.length} نفر`,
+      `دانش‌آموزان دارای مانده: ${faCount(owing.length)} نفر`,
       `کل ماندهٔ مطالبات: ${money(s.totalOutstanding)}`,
       `مبلغ سررسیدگذشتهٔ ثبت‌شده: ${money(s.totalOverdue)}`
     ];
@@ -449,6 +449,35 @@
     return lines.join('\n');
   }
 
+  function payrollOverviewAnswer(q, ctx) {
+    const staff = Array.isArray(ctx.staff) ? ctx.staff : [];
+    const slips = payrollRows(ctx);
+    if (!staff.length && !slips.length) return '**وضعیت حقوق و کارکنان**\nهنوز کارمند یا فیش حقوقی در برنامه ثبت نشده است.';
+    const active = staff.filter(x => x.active !== false), inactive = staff.length - active.length;
+    const lines = ['**وضعیت حقوق و کارکنان**', `کارکنان ثبت‌شده: ${faCount(staff.length)} نفر`, `کارکنان فعال: ${faCount(active.length)} نفر`, `کارکنان غیرفعال: ${faCount(inactive)} نفر`];
+    const pos = new Map();
+    active.forEach(x => { const k = x.position || 'سمت ثبت نشده'; pos.set(k, (pos.get(k) || 0) + 1); });
+    if (pos.size) lines.push('', '**کارکنان فعال به تفکیک سمت**', ...[...pos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `• ${k}: ${faCount(v)} نفر`));
+    const base = active.map(x => number(x.baseSalary)).filter(v => v > 0);
+    if (base.length) {
+      const sum = base.reduce((a, b) => a + b, 0);
+      lines.push('', '**حقوق پایهٔ کارکنان فعال**', `جمع حقوق پایهٔ ماهانه: ${money(sum)}`, `میانگین حقوق پایه: ${money(sum / base.length)}`);
+      if (base.length < active.length) lines.push(`(برای ${faCount(active.length - base.length)} نفر حقوق پایه ثبت نشده است.)`);
+    } else if (active.length) lines.push('', 'حقوق پایه برای کارکنان ثبت نشده است.');
+    if (slips.length) {
+      const key = r => number(r.year) * 13 + number(r.month);
+      const last = slips.slice().sort((a, b) => key(a) - key(b)).pop();
+      const pick = slips.filter(r => key(r) === key(last));
+      const paid = pick.filter(r => r.status === 'paid').length;
+      const gross = pick.reduce((a, r) => a + number(r.gross), 0), net = pick.reduce((a, r) => a + number(r.net), 0);
+      lines.push('', `**آخرین ماه دارای فیش حقوقی: ${monthName(`${last.year}/${last.month}`)}**`, `تعداد فیش: ${faCount(pick.length)}`, `پرداخت‌شده: ${faCount(paid)} | منتظر پرداخت: ${faCount(pick.length - paid)}`.replace(' | ', '، '), `جمع ناخالص: ${money(gross)}`, `جمع خالص قابل پرداخت: ${money(net)}`);
+      const unpaidAll = slips.filter(r => r.status !== 'paid');
+      if (unpaidAll.length) lines.push(`فیش‌های پرداخت‌نشدهٔ همهٔ ماه‌ها: ${faCount(unpaidAll.length)} فیش، جمع خالص ${money(unpaidAll.reduce((a, r) => a + number(r.net), 0))}`);
+    } else lines.push('', 'هنوز فیش حقوقی ثبت نشده است.');
+    lines.push('', 'برای جزئیات بنویسید: «فیش‌های حقوقی مهر»، «میانگین حقوق معلمان» یا نام یک کارمند.');
+    return lines.join('\n');
+  }
+
   function pendingAnswer(ctx) {
     const rows = Array.isArray(ctx.pending) ? ctx.pending : [];
     if (!rows.length) return '**کارتابل هزینه‌ها**\nسندی در انتظار تأیید پرداخت نیست.';
@@ -584,7 +613,8 @@
     f.high = /بیشترین|بالاترین|بدهکارترین|پربدهی|بیشتر بدهکار/.test(q);
     const am = amt ? q.replace(amt.text, ' ') : q;
     const tn = am.match(/(?:^| )(\d{1,3})\s*(?:نفر\s*)?(?:از\s*)?(?:بدهکار(?:ان|ها)?|دانش آموز(?:ان)?|نفر)?\s*(?:اول|برتر|بیشترین|کمترین|بالا|آخر)(?: |$)/) || am.match(/(?:اولین|بیشترین|کمترین|برترین|آخرین)\s*(\d{1,3})\s*(?:نفر|بدهکار|دانش آموز)/) || am.match(/(?:بدهکار|دانش آموز)(?:ان|ها)?\s*(?:اول|برتر)\s*(\d{1,3})(?: |$)/);
-    f.top = tn ? Number(tn[1]) : (f.high || f.low ? 1 : 0);
+    const plural = /دانش آموزان|بدهکاران|بدهکار ها|بدهکارها|شاگردان|کسانی|کسایی|چه کسانی|کیا|نفرها/.test(q);
+    f.top = tn ? Number(tn[1]) : (f.high || f.low ? (plural ? 10 : 1) : 0);
     f.sortKey = /پرداخت(?:ی)? (?:بیشتر|بالا)|بیشترین پرداخت|بیشترین دریافت/.test(q) ? 'paid' : f.overdue && !/مانده/.test(q) ? 'overdue' : 'remaining';
     return f;
   }
@@ -619,7 +649,16 @@
       const dir = f.low ? 1 : -1;
       rows = rows.slice().sort((a, b) => dir * (number(a[f.sortKey]) - number(b[f.sortKey])) || String(a.student).localeCompare(String(b.student), 'fa'));
       const limit = f.top > 0 ? Math.min(f.top, 100) : detailLimit(question, rows.length, 25);
-      if (f.agg === 'list') lines.push(`تعداد: ${faCount(rows.length)} نفر${f.phone ? '' : ' | جمع مانده: ' + money(sum('remaining')) + ' | جمع معوق: ' + money(sum('overdue'))}`);
+      if (f.agg === 'list') {
+        const keyLabel = { remaining: 'بدهی (مانده)', overdue: 'مبلغ معوق', paid: 'پرداختی' }[f.sortKey] || 'بدهی (مانده)';
+        if (f.top > 1 && !f.phone && (f.high || f.low || f.debtor)) {
+          const shown = Math.min(limit, rows.length);
+          lines[0] = `**${faCount(shown)} دانش‌آموز با ${f.low ? 'کمترین' : 'بیشترین'} ${keyLabel}**`;
+          lines.push(`از ${faCount(rows.length)} دانش‌آموز ${f.debtor ? 'بدهکار' : 'منطبق'}`);
+        } else lines.push(`تعداد: ${faCount(rows.length)} نفر`);
+        if (!f.phone) lines.push(`جمع مانده: ${money(sum('remaining'))}`, `جمع معوق: ${money(sum('overdue'))}`);
+        lines.push('');
+      }
       rows.slice(0, limit).forEach((x, i) => lines.push(`${i + 1}. ${x.student} (${x.class || '—'})` + (f.phone ? '' : `: مانده ${money(x.remaining)}${number(x.overdue) > 0 ? '، معوق ' + money(x.overdue) : ''}`)));
       if (rows.length > limit && !(f.top > 0)) lines.push(`${faCount(limit)} مورد از ${faCount(rows.length)} مورد نمایش داده شد؛ برای فهرست کامل بنویسید «فهرست کامل ${f.filters[0] || 'دانش‌آموزان'}».`);
     }
@@ -1188,13 +1227,15 @@
     }
     {
       const gd = guide(), qn0 = prepQuestion(question);
-      const dataLike = /مانده|بدهی|بدهکار|چقدر|چند نفر|جمع|مجموع|فهرست|لیست|میانگین|مبلغ|تعداد|فیش|اقساط/.test(q);
-      const strongHow = /چطور|چطوری|چگونه|چجوری|چه جوری|چه طور|نحوه|راهنما|آموزش|کجا|مراحل|یاد بده|توضیح بده|چکار کنم|چه کار کنم|چی کار کنم/.test(q);
+      const dataLike = /مانده|بدهی|بدهکار|چقدر|چند نفر|جمع|مجموع|فهرست|لیست|میانگین|مبلغ|تعداد|فیش|اقساط|حقوق|کارکنان|کارمند|پرسنل|معلم/.test(q);
+      const dataStrict = /مانده|بدهی|بدهکار|چقدر|چند نفر|جمع|مجموع|فهرست|لیست|میانگین|مبلغ|تعداد|فیش|اقساط/.test(q);
+      const statusAsk = /حقوق|کارکنان|کارمند|پرسنل|معلم|بدهی|بدهکار|هزینه|درآمد|وصول|مالی|اقساط|شهریه|دانش آموز|کلاس|معوق/.test(q) && (/(?:چگونه|چطور) ?(?:است|هست|اند|می ?باشد)$|چطوره$|چگونه ?ست$/.test(q) || /(?:^| )وضعیت /.test(q)) && !/(?:کنم|کنیم|بزنم|بگیرم|بسازم|بنویسم|وارد کنم|ثبت کنم)$/.test(q);
+      const strongHow = !statusAsk && /چطور|چطوری|چگونه|چجوری|چه جوری|چه طور|نحوه|راهنما|آموزش|کجا|مراحل|یاد بده|توضیح بده|چکار کنم|چه کار کنم|چی کار کنم/.test(q);
       const personHit = !strongHow && (exactPerson(qn0, staff, 'name').length || exactPerson(qn0, students, 'student').length);
       if (gd && gd.isGuideQuestion(q) && (strongHow || (!dataLike && !personHit))) { const g = gd.answer(question, { edition: ctx.edition }); if (g) return g; }
       const ext = extAnswer(q, qn0, ctx, question); if (ext) return ext;
       // A clear "how do I …" question that matches no topic gets the topic menu instead of a data answer or small talk.
-      if (gd && strongHow && !personHit && q.split(' ').length >= 3 && !dataLike && !/دانش آموز|کارمند/.test(q)) return gd.menu();
+      if (gd && strongHow && !personHit && q.split(' ').length >= 3 && !dataStrict && !/دانش آموز|کارمند/.test(q)) return gd.menu();
     }
     if (/خداحافظ|به امید دیدار|فعلا|روز خوش/.test(q)) return 'خداحافظ! هر وقت پرسشی داشتید، من اینجا هستم.';
     if (/ممنون|مرسی|سپاس|دمت گرم|دستت درد نکنه/.test(q)) return 'خواهش می‌کنم! اگر پرسش دیگری دارید بفرمایید.';
@@ -1211,6 +1252,7 @@
     if (exS.length === 1 && (!exT.length || /حقوق|سمت|کارمند|معلم|فیش|بیمه/.test(qn))) return employeeAnswer(exS[0], ctx, qn);
     if (exT.length === 1) { const focus = studentFocus(Object.assign({}, exT[0], { __today: ctx.today }), qn); return (focus ? focus + '\n\n' : '') + studentAnswer(exT[0], qn); }
     if (/کارتابل|منتظر تایید|منتظر تأیید|در انتظار تایید|در انتظار تأیید|تایید نشده|تأیید نشده/.test(q)) return pendingAnswer(ctx);
+    if (/(?:وضعیت|خلاصه|گزارش|آمار|بررسی|تحلیل).*(?:حقوق|کارکنان|کارمند|پرسنل)|(?:حقوق|کارکنان|پرسنل).*(?:وضعیت|خلاصه|گزارش|(?:چگونه|چطور) ?(?:است|هست)|چطوره)/.test(q) && !/کنم|کنیم|ثبت|وارد|بزنم|بسازم|ایجاد/.test(q) && !/فیش|بیمه|مالیات|میانگین|متوسط|جمع|مجموع|بیشترین|کمترین|فهرست|لیست|کدام|چند|فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند|ماه/.test(q)) return payrollOverviewAnswer(q, ctx);
     if (/پیش بینی|وصولی ماه|وصول ماه|درآمد (?:ماه )?(?:آینده|بعد)|دریافتی ماه (?:آینده|بعد)/.test(q) && /وصول|دریافت|درآمد|اقساط|قسط|پیش بینی/.test(q)) return forecastAnswer(q, ctx);
     if (/سن بدهی|معوقات|بدهی های معوق|تحلیل معوق|تحلیل تاخیر|تحلیل تأخیر|چند روز (?:تاخیر|تأخیر|دیر)|دیرکرد/.test(q)) return agingAnswer(q, ctx);
     if (/نزدیک سررسید|سررسید (?:این|امروز|فردا|هفته|ماه|\d)|(?:اقساط|قسط ?های?|قسط) (?:این |همین |دو |۲ |2 )?(?:هفته|امروز|فردا|ماه آینده|ماه بعد|پیش رو|آینده|بعدی)|چه (?:کسانی|کسایی|دانش آموزانی).*(?:قسط|سررسید)|\d+ روز (?:آینده|بعد|دیگر)/.test(q) && !/حقوق/.test(q)) return dueSoonAnswer(q, ctx);

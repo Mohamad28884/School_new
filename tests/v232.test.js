@@ -63,8 +63,8 @@ test('2.3.2: UI stylesheet — left scrollbars, halved gap, rectangular buttons,
  assert.ok((html.match(/class="hxg btn-cancel"/g)||[]).length>=18);
 });
 test('2.3.2: version bumped and Windows start-up avoids proxy auto-detection',()=>{
- const pkg=JSON.parse(fs.readFileSync(__dirname+'/../package.json','utf8'));assert.equal(pkg.version,'2.8.5');
- assert.ok(html.includes("APP_VER='2.8.5'"));
+ const pkg=JSON.parse(fs.readFileSync(__dirname+'/../package.json','utf8'));assert.equal(pkg.version,'2.8.6');
+ assert.ok(html.includes("APP_VER='2.8.6'"));
  const em=fs.readFileSync(__dirname+'/../electron-main.cjs','utf8');
  assert.ok(em.includes("appendSwitch('no-proxy-server')")&&em.includes('در حال آماده‌سازی'));
  assert.ok(em.indexOf('BrowserWindow({width')<em.indexOf('waitForServer(`http'));
