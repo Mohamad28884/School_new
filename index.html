@@ -1820,7 +1820,7 @@ if(H.pending())H.askPending(go);else go()},true);
 <script src="payroll-core.js"></script>
 <script>
 (async()=>{
-{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.8.4',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
+{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.8.5',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
 const licenseBootPromise=window.schoolyarBridge?window.schoolyarBridge.getLicenseState().catch(()=>null):Promise.resolve(null);
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'],SEA=['بهار','تابستان','پاییز','زمستان'];
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),en=s=>String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));

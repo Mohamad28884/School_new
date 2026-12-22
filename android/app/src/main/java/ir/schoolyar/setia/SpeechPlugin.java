@@ -26,8 +26,9 @@ import java.util.ArrayList;
 
 /**
  * Speech-to-text for the Android app. A WebView has no Web Speech API, so the microphone button
- * in the assistant calls this plugin: it prefers the on-device recogniser (offline Persian pack when installed)
- * and falls back to the system voice dialog; if neither exists the page focuses the text box so the
+ * in the assistant calls this plugin. Order of attempts (2.8.5): 1) Google's online recogniser (works like the
+ * web version, no language pack needed), 2) the on-device recogniser with the offline Persian pack (EXTRA_PREFER_OFFLINE)
+ * when there is no internet, 3) the system voice dialog. If nothing exists the page focuses the text box so the
  * keyboard's own voice typing can be used.
  */
 @CapacitorPlugin(
@@ -41,24 +42,26 @@ public class SpeechPlugin extends Plugin {
     private PluginCall activeCall;
     private String lang = "fa-IR";
     private boolean finished = false;
+    /** 0 = online service, 1 = offline service (language pack), 2 = system dialog */
+    private int attempt = 0;
 
     private boolean serviceAvailable() {
         return SpeechRecognizer.isRecognitionAvailable(getContext());
     }
 
-    private Intent recognizerIntent() {
+    private Intent recognizerIntent(boolean offline) {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, offline);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         return i;
     }
 
     private boolean dialogAvailable() {
-        return recognizerIntent().resolveActivity(getContext().getPackageManager()) != null;
+        return recognizerIntent(false).resolveActivity(getContext().getPackageManager()) != null;
     }
 
     @PluginMethod
@@ -104,6 +107,7 @@ public class SpeechPlugin extends Plugin {
     }
 
     private void begin(PluginCall call) {
+        attempt = 0;
         if (serviceAvailable()) {
             startService(call);
         } else if (dialogAvailable()) {
@@ -115,7 +119,8 @@ public class SpeechPlugin extends Plugin {
 
     private void startDialog(PluginCall call) {
         try {
-            startActivityForResult(call, recognizerIntent(), "dialogResult");
+            attempt = 2;
+            startActivityForResult(call, recognizerIntent(false), "dialogResult");
         } catch (Exception e) {
             call.reject("unavailable");
         }
@@ -178,9 +183,13 @@ public class SpeechPlugin extends Plugin {
                         } else if (error == SpeechRecognizer.ERROR_CLIENT) {
                             finish(null, "cancelled");
                         } else {
-                            // network / server / language-not-supported: try the system dialog once, else report
+                            // network / server / language-not-supported: online -> offline pack -> system dialog -> report
                             PluginCall c = activeCall;
-                            if (!finished && c != null && dialogAvailable()) {
+                            if (!finished && c != null && attempt == 0) {
+                                attempt = 1;
+                                destroyRecognizer();
+                                startService(c);
+                            } else if (!finished && c != null && dialogAvailable()) {
                                 finished = true;
                                 activeCall = null;
                                 destroyRecognizer();
@@ -191,7 +200,7 @@ public class SpeechPlugin extends Plugin {
                         }
                     }
                 });
-                recognizer.startListening(recognizerIntent());
+                recognizer.startListening(recognizerIntent(attempt == 1));
             } catch (Exception e) {
                 finish(null, "error");
             }
