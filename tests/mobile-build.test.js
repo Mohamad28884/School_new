@@ -12,7 +12,7 @@ test('mobile build keeps the reports tab and report selector',()=>{
 test('mobile build is synced with main offline AI and payroll modules',()=>{
   assert.equal(fs.readFileSync(path.join(root,'www','setia-core.js'),'utf8'),fs.readFileSync(path.join(root,'setia-core.js'),'utf8'));
   assert.equal(fs.readFileSync(path.join(root,'www','payroll-core.js'),'utf8'),fs.readFileSync(path.join(root,'payroll-core.js'),'utf8'));
-  assert.match(mobile,/APP_VER='2\.8\.7'/);
+  assert.match(mobile,/APP_VER='2\.8\.8'/);
   assert.match(mobile,/ui-polish-v181/);
 });
 
@@ -51,12 +51,12 @@ test('exit button works on every platform and the old ticker is gone',()=>{
 
 test('one package: versions agree and every build target has a script', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '2.8.7');
+  assert.equal(pkg.version, '2.8.8');
   const gradle = fs.readFileSync(path.join(root, 'android', 'app', 'build.gradle'), 'utf8');
   assert.match(gradle, new RegExp('versionName "' + pkg.version.replace(/\./g, '\\.') + '"'));
   assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), new RegExp('نسخه ' + pkg.version.replace(/\./g, '\\.')));
   ['build:win', 'build:android'].forEach(k => assert.ok(pkg.scripts[k], k));
-  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /madrasehyar-v101/);
+  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /madrasehyar-v102/);
 });
 
 test('packaged Windows app includes every local module the main process requires', () => {
