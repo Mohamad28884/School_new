@@ -569,12 +569,12 @@
   }
 
   function parseStudentQuery(q, ctx) {
-    const f = { filters: [], pred: [] };
+    const f = { filters: [], pred: [], scope: [] };
     const amt = parseAmount(q);
     const cf = classFilterOf(q, ctx);
-    if (cf) { f.filters.push('کلاس: ' + cf.label); f.pred.push(x => cf.match(x.class || '')); }
-    if (/(?:^| )(?:دختر|دختران|دخترها|خانم)(?: |$)/.test(q)) { f.filters.push('دختر'); f.pred.push(x => normalize(x.gender) === 'زن'); f.gender = true; }
-    else if (/(?:^| )(?:پسر|پسران|پسرها|آقا)(?: |$)/.test(q)) { f.filters.push('پسر'); f.pred.push(x => normalize(x.gender) === 'مرد'); f.gender = true; }
+    if (cf) { f.filters.push('کلاس: ' + cf.label); const cp = x => cf.match(x.class || ''); f.pred.push(cp); f.scope.push(cp); }
+    if (/(?:^| )(?:دختر|دختران|دخترها|خانم)(?: |$)/.test(q)) { f.filters.push('دختر'); const gp = x => normalize(x.gender) === 'زن'; f.pred.push(gp); f.scope.push(gp); f.gender = true; }
+    else if (/(?:^| )(?:پسر|پسران|پسرها|آقا)(?: |$)/.test(q)) { f.filters.push('پسر'); const gp = x => normalize(x.gender) === 'مرد'; f.pred.push(gp); f.scope.push(gp); f.gender = true; }
     const ordMatch = q.match(/(?:قسط (اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|\d+)|(اول|دوم|سوم|چهارم|پنجم|ششم|هفتم)(?:ین)? قسط)/);
     if (ordMatch && /نپرداخت|نداده|پرداخت نکرده|نکرده|بدهکار|مانده|باقی/.test(q)) {
       const raw = ordMatch[1] || ordMatch[2], idx = (/^\d+$/.test(raw) ? Number(raw) : ORDINALS[raw]) - 1;
@@ -1213,14 +1213,367 @@
     return null;
   }
 
+  /* ===== offline question understanding (2.8.7) =====
+     The older rules answered a fixed list of sentence shapes. This planner reads ANY question the way a person would:
+     1) which table is it about (students, staff, payments, expenses, payslips)  2) which number (debt, paid, salary …)
+     3) which operation (count, sum, average, highest/lowest, list, percentage, by group)  4) which conditions (class, gender,
+     position, month, amount, status …).  Then it computes the answer from the stored data — nothing is guessed.
+     It returns null when it is not sure, so the older specialised answers still get their turn. */
+  const MONTH_ORD = { اول: 'فروردین', دوم: 'اردیبهشت', سوم: 'خرداد', چهارم: 'تیر', پنجم: 'مرداد', ششم: 'شهریور', هفتم: 'مهر', هشتم: 'آبان', نهم: 'آذر', دهم: 'دی', یازدهم: 'بهمن', دوازدهم: 'اسفند' };
+  function monthOrdinals(q) { return q.replace(/(?:^| )ماه (اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|یازدهم|دوازدهم)(?: |$)/g, (m, o) => ' ' + MONTH_ORD[o] + ' '); }
+  const REL_AVG = /(?:(?:بیشتر|بالاتر|بیش|کمتر|پایین ?تر) از (?:میانگین|متوسط)|از (?:میانگین|متوسط) (?:بیشتر|بالاتر|کمتر|پایین ?تر))/;
+  const REL_UP = /(?:بیشتر|بالاتر|بیش)/;
+  const QP_SUFFIX = ['ها', 'ان', 'های', 'ی', 'ین', 'ام'];
+  const qForm = (t, b) => t === b || (t.startsWith(b) && QP_SUFFIX.includes(t.slice(b.length)));
+  const qHas = (toks, bases) => toks.some(t => bases.some(b => qForm(t, b)));
+  const qFmtPct = r => (r * 100).toLocaleString('fa-IR', { maximumFractionDigits: 1 }) + '٪';
+  const QP_LABEL = { remaining: 'ماندهٔ بدهی', overdue: 'مبلغ معوق', paid: 'مبلغ پرداختی', assessed: 'مبلغ مطالبه‌شده', rate: 'درصد وصول', baseSalary: 'حقوق پایه', allowances: 'مزایا', years: 'سابقهٔ کار (سال)', amount: 'مبلغ', net: 'خالص حقوق', gross: 'ناخالص حقوق', count: 'تعداد' };
+  const QP_MONEY = new Set(['remaining', 'overdue', 'paid', 'assessed', 'baseSalary', 'allowances', 'amount', 'net', 'gross']);
+  const qVal = (field, v) => field === 'count' ? faCount(v) + ' مورد' : field === 'rate' ? qFmtPct(v) : field === 'years' ? faCount(Math.round(v * 10) / 10) + ' سال' : money(v);
+
+  function qGenderWords(q) {
+    return {
+      f: /(?:^| )(?:دختر|دختران|دخترها|دختر ها|خانم|خانم ها|زن|زنان)(?: |$)/.test(q),
+      m: /(?:^| )(?:پسر|پسران|پسرها|پسر ها|آقا|آقایان|مرد|مردان)(?: |$)/.test(q)
+    };
+  }
+  function qTopN(q) {
+    const m = q.match(/(?:^| )(\d{1,3})\s*(?:نفر|تا|مورد|کلاس|بدهکار)?\s*(?:اول|برتر|بالا|آخر|بیشترین|کمترین)/) || q.match(/(?:^| )(?:اولین|برترین|آخرین)\s*(\d{1,3})/);
+    if (m) return Number(m[1]);
+    const w = Object.keys(WORD_NUM).find(k => new RegExp('(?:^| )' + k + '\\s*(?:نفر|تا|مورد)?\\s*(?:اول|برتر|بالا|آخر|بدترین|بهترین|بدهکار|کلاس|پایه|سرفصل)').test(q));
+    return w ? WORD_NUM[w] : 0;
+  }
+  function qDate(r) { return dateParts(r.date); }
+
+  function qEntity(q, toks, ctx) {
+    const staffPos = [...new Set((ctx.staff || []).map(x => normalize(x.position)).filter(x => x.length >= 3))];
+    const posHit = staffPos.some(p => toks.some(t => qForm(t, p)));
+    const staffWord = posHit || qHas(toks, ['کارمند', 'کارکنان', 'پرسنل', 'معلم', 'معاون', 'خدمتگزار', 'نگهبان', 'مشاور', 'دبیر', 'مربی', 'کادر', 'همکار', 'مدیر', 'خدمه']);
+    const studentWord = qHas(toks, ['شاگرد', 'بدهکار', 'اولیا']) || /دانش آموز|(?:^| )بچه/.test(q);
+    if (/فیش/.test(q)) return 'R';
+    const salary = /حقوق|دستمزد|(?:^| )مزد(?: |$)/.test(q);
+    if (salary) {
+      if (staffWord || !/هزینه|خرج|مخارج|درآمد|دریافت/.test(q)) return 'T';
+      return 'E';
+    }
+    if (/(?:از|توسط) (?:اولیا|والدین|ولی|دانش آموز).*(?:گرفت|دریافت|وصول)|(?:گرفته|گرفتیم|گرفتن|وصول کرده|دریافت کرده) (?:ایم|ایم)?|پول.*(?:گرفت|دریافت|وصول)/.test(q) && !/بدهی|بدهکار|مانده/.test(q)) return 'P';
+    if (staffWord && !studentWord) return 'T';
+    if (/هزینه|خرج|مخارج|مصرف/.test(q)) return 'E';
+    { const g = qGenderWords(q); if ((g.f || g.m) && !staffWord) return 'S'; }
+    if (studentWord || /بدهی|بدهکار|مانده|شهریه|معوق|تسویه|مطالبات|وصول|(?:^| )پایه(?: |$)|(?:^| )کلاس(?: |$)/.test(q)) return 'S';
+    if (/پرداخت|دریافت|درآمد|واریز|پول|گرفته|گرفتیم|وصولی/.test(q)) return 'P';
+    return null;
+  }
+
+  function qOps(q) {
+    const rate = /درصد وصول|نرخ وصول|(?:بهترین|بدترین|ضعیف ?ترین|بالاترین|پایین ?ترین).{0,22}(?:وصول|پرداخت)|از (?:نظر|لحاظ) (?:وصول|پرداخت)|وصول (?:شده )?چند درصد|چند درصد.*(?:وصول|پرداخت)/.test(q);
+    const percent = /چند درصد|درصد|نسبت/.test(q);
+    const hi = /بیشترین|بالاترین|گران ?ترین|بزرگ ?ترین|زیاد ?ترین|پر ?حقوق ?ترین|پردرآمد ?ترین|بدهکار ?ترین|بیشتر از همه|ماکزیمم|(?:بهترین|بدترین|ضعیف ?ترین) (?:کلاس|پایه)/.test(q) && !/کمترین/.test(q);
+    const lo = /کمترین|پایین ?ترین|کوچک ?ترین|ارزان ?ترین|کم ?حقوق ?ترین|کم ?بدهی ?ترین|کمتر از همه|مینیمم/.test(q);
+    const avg = /میانگین|متوسط|معدل/.test(q);
+    const count = /(?:^| )چند(?:ین)?(?: |$)|تعداد|شمار|چند تا|چندتا|چند نفر|چند کلاس/.test(q) && !/چند درصد|چند تومان|چند ریال/.test(q);
+    const sum = /(?:^| )(?:جمع|مجموع|کل)(?: |$)|روی هم|جمعا|مجموعا|چقدر|چه مقدار|چه میزان|چند تومان|چند ریال|چند میلیون/.test(q);
+    const list = /فهرست|لیست|نشان بده|اسامی|(?:^| )نام (?:ها|دانش|کارم|معلم)|کیست|کیه|کیا|کی ها|چه کسانی|چه کسایی|کدام (?:دانش|کارم|معلم|بدهکار)|آخرین/.test(q);
+    return { rate, percent, hi, lo, avg, count, sum, list };
+  }
+
+  function qDims(q, kind) {
+    const both = qGenderWords(q); 
+    const ok = {
+      S: ['class', 'grade', 'gender'], T: ['position', 'gender', 'insured'], E: ['category', 'month'],
+      P: ['category', 'month', 'method', 'class'], R: ['month', 'status']
+    }[kind] || [];
+    const cue = /به تفکیک|بر اساس|بر حسب|برای هر|(?:^| )هر (?:کلاس|پایه|سمت|ماه|سرفصل|دسته|روش)|(?:^| )کدام (?:کلاس|پایه|سمت|سرفصل|ماه|روش|دسته|بخش)|(?:بهترین|بدترین|ضعیف ?ترین|بدهکار ?ترین) (?:کلاس|پایه)|(?:کلاس|پایه|سمت|سرفصل|ماه) ?ها(?:ی)?/.test(q);
+    const pick = [];
+    if (/(?:^| )کلاس(?: ?ها)?(?: |$)/.test(q) && ok.includes('class')) pick.push('class');
+    if (/(?:^| )پایه(?: ?ها)?(?: |$)/.test(q) && ok.includes('grade')) pick.push('grade');
+    if (/(?:^| )(?:سمت|شغل)(?: ?ها)?(?: |$)/.test(q) && ok.includes('position')) pick.push('position');
+    if (/(?:^| )(?:سرفصل|دسته|بخش)(?: ?ها)?(?: |$)/.test(q) && ok.includes('category')) pick.push('category');
+    if (/(?:^| )ماه(?: ?ها)?(?: |$)|ماهانه|هر ماه/.test(q) && ok.includes('month')) pick.push('month');
+    if (/(?:^| )(?:روش|نحوه)(?: ?ها)?(?: |$)/.test(q) && ok.includes('method')) pick.push('method');
+    if (both.f && both.m && ok.includes('gender')) return 'gender';
+    if (/جنسیت/.test(q) && ok.includes('gender')) return 'gender';
+    if (!cue) return null;
+    return pick[0] || null;
+  }
+
+  function qGroupKey(kind, dim, r) {
+    switch (dim) {
+      case 'class': return r.class || 'بدون کلاس';
+      case 'grade': return String(r.class || 'بدون پایه').split(' - ')[0];
+      case 'gender': return normalize(r.gender) === 'زن' ? (r.student !== undefined ? 'دختر' : 'زن') : normalize(r.gender) === 'مرد' ? (r.student !== undefined ? 'پسر' : 'مرد') : 'نامشخص';
+      case 'position': return r.position || 'سمت ثبت نشده';
+      case 'insured': return r.insured === false ? 'بدون بیمه' : 'بیمه‌شده';
+      case 'category': return r.category || 'سایر';
+      case 'month': { const d = qDate(r) || (r.year ? { y: r.year, m: r.month } : null); return d && d.m >= 1 && d.m <= 12 ? monthName(d.y + '/' + d.m) : 'بدون تاریخ'; }
+      case 'method': return r.method || 'نامشخص';
+      case 'status': return r.status === 'paid' ? 'پرداخت‌شده' : 'منتظر پرداخت';
+      default: return '—';
+    }
+  }
+
+  function qRowLine(kind, r, field, i) {
+    const n = (i + 1) + '. ';
+    if (kind === 'S') return `${n}${r.student} (${r.class || '—'}) — ${QP_LABEL[field] || 'ماندهٔ بدهی'}: ${money(r[field === 'rate' ? 'paid' : field])}`;
+    if (kind === 'T') return `${n}${r.name} — ${r.position || 'سمت ثبت نشده'}${r.active === false ? ' (غیرفعال)' : ''} — ${QP_LABEL[field] || 'حقوق پایه'}: ${field === 'years' ? qVal('years', r.years) : money(r[field] != null ? r[field] : r.baseSalary)}`;
+    if (kind === 'E') return `${n}${r.date || 'بدون تاریخ'} — ${r.category || 'سایر'} — ${money(r.amount)}${r.employee ? ' — ' + r.employee : ''}${r.note ? ' — ' + r.note : ''}`;
+    if (kind === 'P') return `${n}${r.date || 'بدون تاریخ'} — ${r.student || ''}${r.class && r.class !== '—' ? ' (' + r.class + ')' : ''} — ${r.category || ''} — ${money(r.refund ? -r.amount : r.amount)}${r.method ? ' — ' + r.method : ''}`;
+    if (kind === 'R') return `${n}${r.employee || 'کارمند'} — ${monthName(r.year + '/' + r.month)} — خالص ${money(r.net)} — ${r.status === 'paid' ? 'پرداخت‌شده' : 'منتظر پرداخت'}`;
+    return n + JSON.stringify(r);
+  }
+
+  const qNumGet = (kind, field) => r => {
+    if (field === 'count') return 1;
+    if (field === 'rate') return NaN;
+    if (kind === 'P' && field === 'amount') return r.refund ? -number(r.amount) : number(r.amount);
+    return number(r[field]);
+  };
+  function qAggregate(rows, fn, kind, field) {
+    if (fn === 'count' || field === 'count') return rows.length;
+    if (field === 'rate') { const a = rows.reduce((s, x) => s + number(x.assessed), 0); return a > 0 ? rows.reduce((s, x) => s + number(x.paid), 0) / a : 0; }
+    const g = qNumGet(kind, field), v = rows.map(g);
+    if (!v.length) return 0;
+    if (fn === 'sum') return v.reduce((a, b) => a + b, 0);
+    if (fn === 'avg') return v.reduce((a, b) => a + b, 0) / v.length;
+    if (fn === 'max') return Math.max(...v);
+    if (fn === 'min') return Math.min(...v);
+    return 0;
+  }
+
+  function queryAnswer(q, ctx, question, early) {
+    const toks = q.split(' ').filter(Boolean);
+    const s = ctx.summary || {};
+    const students = Array.isArray(ctx.students) ? ctx.students : [];
+    const staff = Array.isArray(ctx.staff) ? ctx.staff : [];
+    const pays = Array.isArray(ctx.payments) ? ctx.payments : [];
+    const exps = Array.isArray(ctx.expenses) ? ctx.expenses : [];
+    const slips = payrollRows(ctx);
+    const tdy = jToday(ctx);
+
+    // —— whole-school questions that combine two numbers ——
+    const income = pays.reduce((a, x) => a + (x.refund ? -number(x.amount) : number(x.amount)), 0);
+    const spent = exps.reduce((a, x) => a + number(x.amount), 0);
+    if (/سود کرده|ضرر کرده|سود یا ضرر|ضرر یا سود|سود ?ده|زیان ?ده|مازاد یا کسری|سود و زیان|ضرر داریم|سود داریم|ضرر می ?کنیم|سود می ?کنیم/.test(q)) {
+      const net = income - spent;
+      return [`**${net >= 0 ? 'مازاد' : 'کسری'} دریافتی نسبت به هزینه‌ها**`, `کل دریافتی ثبت‌شده: ${money(income)}`, `کل هزینه‌های ثبت‌شده: ${money(spent)}`, `${net >= 0 ? 'مازاد' : 'کسری'}: ${money(Math.abs(net))}`, 'این مقایسه فقط بر پایهٔ دریافتی‌ها و هزینه‌های ثبت‌شده است و جریان خالص حساب بانکی یا سود قطعی نیست؛ ماندهٔ مطالبات هنوز وصول نشده است.'].join('\n');
+    }
+    if (/اگر (?:همه|تمام).*(?:پرداخت|تسویه) (?:کنند|کنن|کنیم)|(?:چقدر|چه مقدار) (?:دیگر )?(?:وصول|وارد) می ?شود|مطالبات وصول ?نشده چقدر/.test(q)) {
+      const rows = students.filter(x => number(x.remaining) > 0);
+      return [`**اگر همهٔ بدهکاران بدهی‌شان را بپردازند**`, `دانش‌آموزان بدهکار: ${faCount(rows.length)} نفر`, `مبلغ قابل وصول: ${money(rows.reduce((a, x) => a + number(x.remaining), 0))}`, `از این مبلغ ${money(rows.reduce((a, x) => a + number(x.overdue), 0))} سررسید گذشته است.`].join('\n');
+    }
+    const ratio = q.match(/نسبت (.+?) به (.+)$/);
+    if (ratio) {
+      const operand = t => {
+        if (/حقوق|دستمزد/.test(t)) return { label: 'هزینهٔ حقوق', v: exps.filter(x => /حقوق|دستمزد/.test(normalize(x.category))).reduce((a, x) => a + number(x.amount), 0) };
+        if (/هزینه|خرج|مخارج/.test(t)) return { label: 'کل هزینه‌ها', v: spent };
+        if (/درآمد|دریافت|وصول/.test(t)) return { label: 'کل دریافتی', v: income };
+        if (/مطالبات|شهریه|مطالبه/.test(t)) return { label: 'کل مطالبات', v: students.reduce((a, x) => a + number(x.assessed), 0) };
+        if (/بدهی|مانده|بدهکار/.test(t)) return { label: 'ماندهٔ بدهی', v: students.reduce((a, x) => a + number(x.remaining), 0) };
+        if (/معوق/.test(t)) return { label: 'مبلغ معوق', v: students.reduce((a, x) => a + number(x.overdue), 0) };
+        return null;
+      };
+      const a = operand(ratio[1]), b = operand(ratio[2]);
+      if (a && b) return [`**نسبت ${a.label} به ${b.label}**`, `${a.label}: ${money(a.v)}`, `${b.label}: ${money(b.v)}`, b.v > 0 ? `نسبت: ${qFmtPct(a.v / b.v)}` : 'نسبت قابل محاسبه نیست (مخرج صفر است).'].join('\n');
+    }
+    if ((/لازم|نیاز|بودجه|باید (?:پرداخت|بدهیم)|چقدر پول/.test(q)) && /حقوق/.test(q)) {
+      const per = periodsOf(q, ctx, slips.map(r => ({ date: r.year + '/' + r.month + '/1' }))).filter(p => p.m);
+      const p = per[0];
+      const picked = p ? slips.filter(r => number(r.month) === p.m && (!p.y || number(r.year) === p.y)) : [];
+      if (picked.length) {
+        const net = picked.reduce((a, r) => a + number(r.net), 0), unpaid = picked.filter(r => r.status !== 'paid');
+        return [`**حقوق ${p.label}**`, `فیش‌های ثبت‌شده: ${faCount(picked.length)}`, `جمع خالص: ${money(net)}`, `هنوز پرداخت‌نشده: ${faCount(unpaid.length)} فیش، ${money(unpaid.reduce((a, r) => a + number(r.net), 0))}`].join('\n');
+      }
+      const act = staff.filter(x => x.active !== false), base = act.reduce((a, x) => a + number(x.baseSalary), 0);
+      return [`**برآورد حقوق ${p ? p.label : 'ماه آینده'}**`, `برای این ماه فیشی ثبت نشده است.`, `جمع حقوق پایهٔ ${faCount(act.length)} کارمند فعال: ${money(base)}`, 'این برآورد بدون اضافه‌کاری، مزایا و کسورات است؛ مبلغ نهایی با صدور فیش مشخص می‌شود.'].join('\n');
+    }
+
+    if (/روند|مقایسه|تغییر|افزایش|کاهش/.test(q)) return null;
+    const kind = qEntity(q, toks, ctx);
+    if (!kind) return null;
+    const ops = qOps(q);
+    const amt = parseAmount(q);
+    let dim = qDims(q, kind);
+    if (!dim && kind === 'E' && (/کدام (?:هزینه|سرفصل|دسته)|چه هزینه|بزرگ ?ترین هزینه|بیشترین هزینه/.test(q)) && !/یک|تک/.test(q)) dim = 'category';
+    const relAvg = REL_AVG.test(q);
+    const topN0 = qTopN(q);
+    const insWord = kind === 'T' && /بدون بیمه|بیمه ندار|بیمه نشده|بیمه ?شده|بیمه دار/.test(q);
+    if (early && !((dim && !(kind === 'S' && dim === 'class')) || (kind === 'T' && (ops.hi || ops.lo || insWord)) || (kind === 'S' && ((ops.percent && !ops.rate) || relAvg || (ops.rate && !dim) || (dim === 'class' && (ops.rate || topN0 > 0)))) || ((kind === 'P' || kind === 'E') && /(?:^| )امروز(?: |$)|(?:^| )دیروز(?: |$)/.test(q)))) return null;
+    const topN = qTopN(q);
+    const full = /همه|کامل|فهرست کامل|تمام/.test(q);
+    const gw = qGenderWords(q);
+    const filters = [];           // human labels
+    let rows = [], field = 'count', scopeRows = null;
+
+    // ===== students =====
+    if (kind === 'S') {
+      const qq = gw.f && gw.m ? q.replace(/(?:^| )(?:دختر|دختران|دخترها|پسر|پسران|پسرها|آقا|خانم)(?= |$)/g, ' ') : q;
+      const f = parseStudentQuery(qq, ctx);
+      f.filters.forEach(x => filters.push(x));
+      rows = students.filter(x => f.pred.every(p => p(x)));
+      scopeRows = students.filter(x => (f.scope || []).every(p => p(x)));
+      if (REL_AVG.test(q)) {
+        const key = /معوق/.test(q) ? 'overdue' : /پرداخت/.test(q) && !/بدهی|مانده/.test(q) ? 'paid' : 'remaining', up = REL_UP.test(q);
+        const pool = scopeRows.filter(x => key !== 'remaining' || number(x.remaining) > 0 || true);
+        const mean = pool.length ? pool.reduce((a, x) => a + number(x[key]), 0) / pool.length : 0;
+        rows = rows.filter(x => up ? number(x[key]) > mean : number(x[key]) < mean);
+        filters.push(`${QP_LABEL[key]} ${up ? 'بیشتر' : 'کمتر'} از میانگین (${money(mean)})`);
+      }
+      const debtWord = /بدهی|بدهکار|مانده|باقی ?مانده|طلب/.test(q), overWord = /معوق|سررسید گذشته|عقب افتاده|دیرکرد/.test(q);
+      const paidWord = /پرداختی|پرداخت کرده|داده اند|وصول شده|دریافتی|پرداخت شده/.test(q), assWord = /شهریه|مطالبه|مطالبات|تعهد/.test(q);
+      field = ops.rate ? 'rate' : overWord && !debtWord ? 'overdue' : paidWord && !debtWord ? 'paid' : assWord && !debtWord && !paidWord ? 'assessed' : 'remaining';
+      if (f.sortKey && f.sortKey !== 'remaining' && !ops.rate) field = f.sortKey;
+      if (field === 'remaining' && /بدهکار|بدهی/.test(q) && !f.debtor && !f.status && !f.inst && !ops.count && !dim && !(ops.percent && !ops.rate)) { /* debt questions concern debtors only */ }
+    }
+    // ===== staff =====
+    else if (kind === 'T') {
+      let rs = staff.map(x => Object.assign({}, x, { years: (() => { const d = dateParts(x.workingSince); return d && tdy ? Math.max(0, (tdy.y - d.y) + (tdy.m - d.m) / 12) : 0; })() }));
+      const positions = [...new Set(rs.map(x => normalize(x.position)).filter(x => x.length >= 3))];
+      const posHit = positions.filter(p => toks.some(t => qForm(t, p)));
+      if (posHit.length) { rs = rs.filter(x => posHit.includes(normalize(x.position))); filters.push('سمت ' + posHit.join('، ')); }
+      else if (qHas(toks, ['معلم', 'مدیر', 'معاون', 'خدمتگزار', 'نگهبان', 'مشاور', 'دبیر', 'مربی']) && !/کارمند|کارکنان|پرسنل/.test(q)) {
+        const w = toks.find(t => ['معلم', 'مدیر', 'معاون', 'خدمتگزار', 'نگهبان', 'مشاور', 'دبیر', 'مربی'].some(b => qForm(t, b)));
+        return `**کارکنان — سمت ${w}**\nکارمندی با این سمت در برنامه ثبت نشده است. سمت‌های ثبت‌شده: ${positions.length ? positions.join('، ') : 'هیچ'}.`;
+      }
+      if (gw.f && !gw.m) { rs = rs.filter(x => normalize(x.gender) === 'زن'); filters.push('زن'); }
+      else if (gw.m && !gw.f) { rs = rs.filter(x => normalize(x.gender) === 'مرد'); filters.push('مرد'); }
+      if (/غیر ?فعال|اخراج|ترک کار/.test(q)) { rs = rs.filter(x => x.active === false); filters.push('غیرفعال'); }
+      else if (!/همه|کل کارکنان|تمام کارکنان|ثبت ?شده/.test(q)) { rs = rs.filter(x => x.active !== false); filters.push('فعال'); }
+      if (/بدون بیمه|بیمه ندار|بیمه نیست|بیمه نشده/.test(q)) { rs = rs.filter(x => x.insured === false); filters.push('بدون بیمه'); }
+      else if (/بیمه ?شده|بیمه دار|دارای بیمه/.test(q)) { rs = rs.filter(x => x.insured !== false); filters.push('بیمه‌شده'); }
+      field = /مزایا/.test(q) ? 'allowances' : /سابقه/.test(q) ? 'years' : 'baseSalary';
+      if (amt && field === 'baseSalary') { rs = rs.filter(x => amt.op === 'gt' ? (amt.inclusive ? number(x.baseSalary) >= amt.value : number(x.baseSalary) > amt.value) : (amt.inclusive ? number(x.baseSalary) <= amt.value : number(x.baseSalary) < amt.value)); filters.push('حقوق پایه' + (amt.op === 'gt' ? ' بیشتر از ' : ' کمتر از ') + money(amt.value)); }
+      if (REL_AVG.test(q) && rs.length) {
+        const m = rs.reduce((a, x) => a + number(x[field]), 0) / rs.length, up = REL_UP.test(q);
+        rs = rs.filter(x => up ? number(x[field]) > m : number(x[field]) < m); filters.push((up ? 'بالاتر' : 'پایین‌تر') + ' از میانگین (' + (field === 'years' ? qVal(field, m) : money(m)) + ')');
+      }
+      rows = rs; scopeRows = rs;
+    }
+    // ===== expenses / payments / payslips: date, category, method filters =====
+    else {
+      let base = kind === 'E' ? exps : kind === 'P' ? pays : slips.map(r => Object.assign({}, r, { date: r.year + '/' + r.month + '/1' }));
+      if (kind === 'E') {
+        if (/حقوق|دستمزد/.test(q)) { base = base.filter(x => /حقوق|دستمزد/.test(normalize(x.category))); filters.push('سرفصل حقوق و دستمزد'); }
+        else {
+          const cats = [...new Set(base.map(x => x.category).filter(Boolean))].filter(c => q.includes(normalize(c)));
+          if (cats.length) { base = base.filter(x => cats.includes(x.category)); filters.push('سرفصل ' + cats.join('، ')); }
+        }
+      }
+      if (kind === 'P') {
+        const cats = [...new Set(base.map(x => x.category).filter(Boolean))].filter(c => q.includes(normalize(c)));
+        if (cats.length) { base = base.filter(x => cats.includes(x.category)); filters.push('سرفصل ' + cats.join('، ')); }
+        const methods = [...new Set(base.map(x => x.method).filter(Boolean))].filter(m => q.includes(normalize(m)));
+        if (methods.length) { base = base.filter(x => methods.includes(x.method)); filters.push('روش ' + methods.join('، ')); }
+        const cf = classFilterOf(q, { students: base.map(x => ({ class: x.class })) });
+        if (cf) { base = base.filter(x => cf.match(x.class || '')); filters.push(cf.label); }
+      }
+      if (kind === 'R') {
+        if (/پرداخت ?نشده|منتظر|پرداخت نشده|بلاتکلیف/.test(q)) { base = base.filter(x => x.status !== 'paid'); filters.push('پرداخت‌نشده'); }
+        else if (/پرداخت ?شده|تسویه/.test(q)) { base = base.filter(x => x.status === 'paid'); filters.push('پرداخت‌شده'); }
+      }
+      if (/(?:^| )امروز(?: |$)/.test(q) && tdy) { base = base.filter(x => { const d = qDate(x); return d && d.y === tdy.y && d.m === tdy.m && d.d === tdy.d; }); filters.push('امروز (' + ctx.today + ')'); }
+      else {
+        const per = periodsOf(q, ctx, base);
+        if (per.length) { base = base.filter(x => per.some(p => inPeriod(x.date, p))); filters.push(per.map(p => p.label).join('، ')); }
+      }
+      if (amt) { base = base.filter(x => { const v = qNumGet(kind, kind === 'R' ? 'net' : 'amount')(x); return amt.op === 'gt' ? (amt.inclusive ? v >= amt.value : v > amt.value) : (amt.inclusive ? v <= amt.value : v < amt.value); }); filters.push('مبلغ' + (amt.op === 'gt' ? ' بیشتر از ' : ' کمتر از ') + money(amt.value)); }
+      rows = base; scopeRows = base;
+      field = kind === 'R' ? (/ناخالص/.test(q) ? 'gross' : 'net') : 'amount';
+    }
+
+    // ===== decide the operation =====
+    const subject = { S: 'دانش‌آموزان', T: 'کارکنان', E: 'هزینه‌ها', P: 'دریافتی‌ها', R: 'فیش‌های حقوقی' }[kind];
+    const fl = filters.length ? ' — ' + filters.join(' — ') : '';
+    const title = x => `**${x}${fl}**`;
+    const moneyField = field !== 'count';
+    let fn = ops.avg ? 'avg' : ops.hi ? 'max' : ops.lo ? 'min' : ops.percent && kind === 'S' && !ops.rate ? 'percent' : ops.count && !(ops.sum && moneyField && /چقدر|مجموع|جمع/.test(q)) ? 'count' : ops.sum ? 'sum' : ops.list ? 'list' : null;
+    if (kind === 'S' && ops.rate) fn = fn === 'max' || fn === 'min' ? fn : 'rate';
+    if (relAvg && (kind === 'S' || kind === 'T') && fn === 'avg') fn = ops.count ? 'count' : 'list';
+    if (!fn) return null;
+    if (fn === 'count' && kind !== 'T') field = 'count';
+    if (fn === 'count' && kind === 'T') field = field === 'baseSalary' ? 'count' : field;
+
+    if (fn === 'percent') {
+      const den = (scopeRows || students).length, num = rows.length;
+      return [title(`درصد ${subject} مطابق شرط`), `${faCount(num)} نفر از ${faCount(den)} دانش‌آموز`, `درصد: ${den ? qFmtPct(num / den) : 'قابل محاسبه نیست (مخرج صفر است)'}`].join('\n');
+    }
+    if (fn === 'rate') {
+      if (dim) { /* handled below as a grouped rate */ } else {
+        const r = qAggregate(rows, 'sum', 'S', 'rate');
+        return [title('درصد وصول مطالبات'), `مطالبه‌شده: ${money(rows.reduce((a, x) => a + number(x.assessed), 0))}`, `پرداخت‌شده: ${money(rows.reduce((a, x) => a + number(x.paid), 0))}`, `درصد وصول: ${qFmtPct(r)}`].join('\n');
+      }
+    }
+    if (!rows.length) return `${title(subject)}\nموردی با این شرایط پیدا نشد.`;
+
+    // ===== grouped answers =====
+    const moneyAsked = /بدهی|بدهکار|مانده|معوق|پرداخت|شهریه|مطالبه|مطالبات|حقوق|هزینه|درآمد|دریافت|وصول|مبلغ|پول|مزایا|خرج/.test(q);
+    if (dim && (fn === 'max' || fn === 'min') && !moneyAsked && kind !== 'E' && kind !== 'P') field = 'count';
+    if (dim) {
+      const groups = new Map();
+      rows.forEach(r => { const k = qGroupKey(kind, dim, r); (groups.get(k) || groups.set(k, []).get(k)).push(r); });
+      const gfn = fn === 'rate' ? 'rate' : fn === 'count' || field === 'count' ? 'count' : (fn === 'max' || fn === 'min' || fn === 'list') ? 'sum' : fn;
+      const gfield = gfn === 'count' ? 'count' : gfn === 'rate' ? 'rate' : field;
+      const list = [...groups.entries()].map(([k, rs]) => ({ k, rs, v: qAggregate(rs, gfn === 'rate' ? 'sum' : gfn, kind, gfield) }));
+      const asc = fn === 'min' || /بدترین|ضعیف ?ترین|کمترین/.test(q) && gfield === 'rate';
+      list.sort((a, b) => asc ? a.v - b.v : b.v - a.v);
+      const fmt = v => gfield === 'count' ? faCount(v) + (kind === 'S' || kind === 'T' ? ' نفر' : ' مورد') : qVal(gfield, v);
+      const dimLabel = { class: 'کلاس', grade: 'پایه', gender: 'جنسیت', position: 'سمت', insured: 'وضعیت بیمه', category: 'سرفصل', month: 'ماه', method: 'روش پرداخت', status: 'وضعیت' }[dim];
+      const what = gfn === 'count' ? 'تعداد' : gfield === 'rate' ? 'درصد وصول' : (gfn === 'avg' ? 'میانگین ' : gfn === 'sum' ? 'جمع ' : '') + QP_LABEL[gfield];
+      const lines = [title(`${what} ${subject} به تفکیک ${dimLabel}`)];
+      const ranking = fn === 'max' || fn === 'min' || /کدام|بهترین|بدترین/.test(q);
+      if (ranking && list.length) lines.push(`پاسخ: ${list[0].k} (${fmt(list[0].v)})`);
+      const limit = full ? 200 : topN > 0 ? topN : Math.min(list.length, ranking ? 8 : 30);
+      list.slice(0, limit).forEach((g, i) => lines.push(`${i + 1}. ${g.k}: ${fmt(g.v)}${gfn !== 'count' ? ' (' + faCount(g.rs.length) + ' مورد)' : ''}`));
+      if (list.length > limit) lines.push(`${faCount(limit)} مورد از ${faCount(list.length)} گروه نمایش داده شد.`);
+      if (gfn === 'sum' || gfn === 'count') lines.push(`جمع کل: ${fmt(qAggregate(rows, gfn, kind, gfield))}`);
+      return lines.join('\n');
+    }
+
+    // ===== ungrouped answers =====
+    const lim = full ? 200 : topN > 0 ? topN : 0;
+    const showRows = (arr, n) => arr.slice(0, n).map((r, i) => qRowLine(kind, r, field === 'count' ? (kind === 'S' ? 'remaining' : kind === 'T' ? 'baseSalary' : 'amount') : field, i));
+    const sortField = field === 'count' ? (kind === 'S' ? 'remaining' : kind === 'T' ? 'baseSalary' : kind === 'R' ? 'net' : 'amount') : field;
+    const ordered = () => rows.slice().sort((a, b) => qNumGet(kind, sortField)(b) - qNumGet(kind, sortField)(a));
+    if (fn === 'count') {
+      const lines = [title(`تعداد ${subject}`), `تعداد: ${faCount(rows.length)} ${kind === 'S' || kind === 'T' ? 'نفر' : 'مورد'}${kind === 'S' && scopeRows && scopeRows.length ? ' از ' + faCount(scopeRows.length) + ' دانش‌آموز' : ''}`];
+      if (kind === 'S' || kind === 'T') { const n = rows.length; if (n && n <= 12) lines.push(...showRows(ordered(), n)); }
+      return lines.join('\n');
+    }
+    if (fn === 'sum' || fn === 'avg') {
+      const v = qAggregate(rows, fn, kind, field);
+      const lines = [title(`${subject}`), `${fn === 'avg' ? 'میانگین' : 'جمع'} ${QP_LABEL[field]}: ${qVal(field, v)}`, `تعداد موارد: ${faCount(rows.length)}`];
+      if (kind === 'S' && fn === 'sum' && field === 'remaining' && scopeRows) lines.push(`از ${faCount(scopeRows.length)} دانش‌آموز، ${faCount(rows.filter(x => number(x.remaining) > 0).length)} نفر بدهی دارند.`);
+      return lines.join('\n');
+    }
+    if (fn === 'max' || fn === 'min') {
+      const arr = ordered(); const pick = fn === 'min' ? arr.slice().reverse() : arr;
+      const n = lim || (/کدام|کی(?:ست|ه)?|چه کسی/.test(q) && !/کسانی|ها(?: |$)/.test(q) ? 1 : 5);
+      const top = pick[0];
+      const lines = [title(`${fn === 'max' ? 'بیشترین' : 'کمترین'} ${QP_LABEL[field === 'count' ? sortField : field]} — ${subject}`)];
+      lines.push(`پاسخ: ${kind === 'S' ? top.student : kind === 'T' ? top.name : kind === 'R' ? top.employee : (top.category || top.date || '')} — ${qVal(field === 'count' ? sortField : field, qNumGet(kind, sortField)(top))}`);
+      if (n > 1 || pick.length > 1) lines.push(...showRows(pick, Math.min(Math.max(n, 3), pick.length)));
+      return lines.join('\n');
+    }
+    if (fn === 'list') {
+      const latest = /آخرین/.test(q) && (kind === 'P' || kind === 'E');
+      const arr = latest ? rows.slice().sort((a, b) => String(toAscii(b.date)).localeCompare(String(toAscii(a.date)))) : (kind === 'S' || kind === 'T' ? ordered() : rows);
+      const n = lim || Math.min(arr.length, latest ? 10 : kind === 'E' || kind === 'P' ? 15 : 25);
+      const lines = [title(`${latest ? 'آخرین ' : ''}${subject}`), `تعداد: ${faCount(rows.length)}`];
+      lines.push(...showRows(arr, n));
+      if (arr.length > n) lines.push(`${faCount(n)} مورد از ${faCount(arr.length)} مورد نمایش داده شد؛ برای فهرست کامل بنویسید «فهرست کامل».`);
+      return lines.join('\n');
+    }
+    return null;
+  }
+
   function analyzeOne(question, context, history) {
-    const q = normalize(question), ctx = context || {}, s = ctx.summary || {};
+    const q = monthOrdinals(normalize(question)), ctx = context || {}, s = ctx.summary || {};
     const students = Array.isArray(ctx.students) ? ctx.students : [];
     const expenses = Array.isArray(ctx.expenses) ? ctx.expenses : [];
     const staff = Array.isArray(ctx.staff) ? ctx.staff : [];
     if (!q) return 'لطفاً پرسش خود را بنویسید؛ برای هر پرسش، بر پایهٔ اطلاعات موجود پاسخ می‌دهم یا دقیقاً می‌گویم کدام داده ثبت نشده است.';
     if (/ماه جاری|این ماه|همین ماه|ماه حاضر|ماه فعلی|ماه گذشته|ماه قبل|ماه پیش/.test(q) && /هزینه|خرج|مخارج|مصرف|حقوق|درآمد|دریافت|واریز|شهریه|پرداخت|تراکنش|فیش/.test(q) && !jToday(ctx)) return 'برای تشخیص «ماه جاری/گذشته» تاریخ امروز در دادهٔ برنامه موجود نیست؛ لطفاً نام ماه یا سال و ماه را صریح بنویسید.';
-    if (/(?:چه|چی) (?:کار ?هایی|کارا|سوال ?هایی|پرسش ?هایی|چیزهایی).*(?:بلدی|بلد|می ?توانی|میتونی|از تو|برمی ?آید|برمیاد|انجام می ?دهی)|قابلیت ?ها|امکانات|^راهنما$|^کمک$|چطور (?:می ?توانم|میتونم) از تو/.test(q)) return capabilities();
+    if (/(?:چه|چی) (?:کار ?هایی|کارا|سوال ?هایی|پرسش ?هایی|چیزهایی).*(?:بلدی|بلد|می ?توانی|میتونی|از تو|برمی ?آید|برمیاد|انجام می ?دهی)|قابلیت ?ها|امکانات|^راهنما$|^کمک$|چطور (?:می ?توانم|میتونم) از تو/.test(q) || /(?:این|همین) (?:سامانه|برنامه|نرم ?افزار|سیستم|مدرسه ?یار|دستیار).*(?:چه کار|چه کارهایی|چیست|چیه|چی هست|به چه درد|برای چیست|چه امکاناتی|قابلیت)|^(?:مدرسه ?یار|ستیا) (?:چیست|چیه)$/.test(q)) return capabilities();
+    if (/(?:^| )(?:امن|امنه|امنیت|امنیتی|محرمانه|رمزنگاری|رمز ?گذاری|هک|هکر)(?: |$)|لو (?:می ?رود|نمی ?رود|میره)|سرقت اطلاعات|اطلاعات.*(?:کجا|ذخیره می ?شود|ذخیره میشه)|(?:نیاز|احتیاج).*اینترنت|(?:^| )(?:آفلاین|بدون اینترنت|اینترنتی|آنلاین)(?: |$)/.test(q) && /اطلاعات|داده|برنامه|سامانه|ستیا|مدرسه ?یار|اینترنت|امن|پرسش|سوال/.test(q)) return 'درباره امنیت و اینترنت:\n• اطلاعات مدرسه روی همین دستگاه ذخیره می‌شود و به‌صورت رمزگذاری‌شده نگهداری می‌شود.\n• برنامه و من (ستیا) بدون اینترنت کار می‌کنیم؛ پاسخ‌ها از روی اطلاعات ثبت‌شده در همین برنامه محاسبه می‌شود و پرسش‌های شما به جایی ارسال نمی‌شود.\n• فقط اگر در نسخهٔ اندروید از میکروفون برای گفتن پرسش استفاده کنید، تبدیل صدا به نوشته را سرویس گفتار گوگل انجام می‌دهد؛ تایپ کردن پرسش هیچ ارتباط اینترنتی لازم ندارد.\n• برای محافظت از اطلاعات، فایل پشتیبان بگیرید و رمز حساب مدیر را فقط به افراد مورد اعتماد بدهید.';
     if (FOLLOW_UP.test(q)) {
       const who = lastPersonFromHistory(history, q, ctx);
       if (who) return analyzeOne(q.replace(FOLLOW_UP, ' ') + ' ' + normalize(who), ctx, null);
@@ -1233,6 +1586,15 @@
       const strongHow = !statusAsk && /چطور|چطوری|چگونه|چجوری|چه جوری|چه طور|نحوه|راهنما|آموزش|کجا|مراحل|یاد بده|توضیح بده|چکار کنم|چه کار کنم|چی کار کنم/.test(q);
       const personHit = !strongHow && (exactPerson(qn0, staff, 'name').length || exactPerson(qn0, students, 'student').length);
       if (gd && gd.isGuideQuestion(q) && (strongHow || (!dataLike && !personHit))) { const g = gd.answer(question, { edition: ctx.edition }); if (g) return g; }
+      if (!(exactPerson(qn0, staff, 'name').length || exactPerson(qn0, students, 'student').length)) {
+        const um = q.match(/(?:^| )(پایه|کلاس) (اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|یازدهم|دوازدهم|\d{1,3})(?: |$)/);
+        const cfx = um ? classFilterOf(q, ctx) : null;
+        if (um && students.length && ((!cfx && !resolveClasses(q, ctx).length) || (cfx && !students.some(x => cfx.match(x.class || ''))))) {
+          const names = [...new Set(students.map(x => x.class).filter(Boolean))].slice(0, 24);
+          return `${um[1]} «${um[2]}» در اطلاعات ثبت‌شده پیدا نشد.\n${names.length ? 'کلاس‌های موجود: ' + names.join('، ') : 'هنوز کلاسی ثبت نشده است.'}`;
+        }
+        const qa = queryAnswer(q, ctx, question, true); if (qa) return qa;
+      }
       const ext = extAnswer(q, qn0, ctx, question); if (ext) return ext;
       // A clear "how do I …" question that matches no topic gets the topic menu instead of a data answer or small talk.
       if (gd && strongHow && !personHit && q.split(' ').length >= 3 && !dataStrict && !/دانش آموز|کارمند/.test(q)) return gd.menu();
@@ -1309,6 +1671,7 @@
       const pays=(ctx.expenses||[]).filter(x=>x.payroll);const total=pays.reduce((a,x)=>a+number(x.payroll.netPaid != null ? x.payroll.netPaid : x.amount),0);
       return `**جمع پرداخت‌های حقوق ثبت‌شده**\nتعداد فیش/تراکنش: ${pays.length}\nجمع خالص پرداختی ثبت‌شده: ${money(total)}\nاین مبلغ مربوط به تراکنش‌های ثبت‌شده در زمینهٔ فعلی است.`;
     }
+    { const qa = queryAnswer(q, ctx, question, false); if (qa) return qa; }
     const classStats = classAnswer(q, ctx);
     if (classStats) return classStats;
     if (/جمع|کل|مجموع|چقدر|فهرست|لیست/.test(q) && /شهریه|پرداخت|دریافت|وصول/.test(q) && !/بدهی|بدهکار|مانده/.test(q)) { const tx=transactionsAnswer(q,ctx); if(tx)return tx; }
