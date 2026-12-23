@@ -1600,6 +1600,25 @@ body.role-user :is([data-a="pdel"],[data-a="gbdel"],[data-a="fdel"],[data-a="ede
 :root:root:root .bn button[data-tb]:focus-visible{outline:2px solid #55bb91!important;outline-offset:2px}
 @media(max-width:760px){#t_dash .kp>div{min-height:36px;padding:5px 9px!important}#t_dash .kp .kp-pop-stat{gap:6px}#t_dash .kp .kp-pop-stat>span{font-size:11px!important}#t_dash .kp .kp-pop-stat>b{font-size:16px!important}#t_dash .kp>div:active{transform:translateY(2px) scale(.995)}}
 </style>
+<style id="unified-keyboard-buttons-v1">
+/* Uniform physical-key press feedback across existing buttons, preserving their current fills, actions and sizes. */
+:root:root:root:root:root:root:root:root:root:root:root button:not(:disabled){transition:transform .09s ease,box-shadow .09s ease,filter .09s ease!important;box-shadow:0 3px 0 rgba(34,56,45,.22),0 5px 9px rgba(34,56,45,.11),inset 0 1px 0 rgba(255,255,255,.48)!important;-webkit-tap-highlight-color:transparent}
+:root:root:root:root:root:root:root:root:root:root:root button:not(:disabled):active{transform:translateY(3px)!important;box-shadow:0 1px 0 rgba(34,56,45,.2),0 2px 4px rgba(34,56,45,.1),inset 0 3px 7px rgba(31,55,42,.2)!important;filter:saturate(1.08)}
+:root:root:root:root:root:root:root:root:root:root:root button:not(:disabled):focus-visible{outline:2px solid #54bb8f!important;outline-offset:2px}
+/* Loosen only the desktop sidebar's button spacing. Button dimensions and sidebar position stay untouched. */
+:root:root:root:root:root:root:root:root:root:root:root body.platform-desktop .bn,:root:root:root:root:root:root:root:root:root:root:root body.desktop-windows-wide .bn{gap:9px!important}
+/* The existing transaction tabs retain their labels and mode actions; the selected tab lights green/red. */
+:root:root:root:root:root:root:root:root:root:root:root #t_tx .sgm>button.g.on{background:linear-gradient(145deg,#73f29a 0%,#20c75b 52%,#12943f 100%)!important;color:#06391a!important;border:2px solid #19a64b!important;box-shadow:0 0 0 1px rgba(38,190,86,.3),0 0 13px rgba(38,205,91,.58),inset 0 1px 5px rgba(255,255,255,.75)!important}
+:root:root:root:root:root:root:root:root:root:root:root #t_tx .sgm>button.r.on{background:linear-gradient(145deg,#ff8585 0%,#f04450 50%,#d71932 100%)!important;color:#fff!important;border:2px solid #df2d3d!important;box-shadow:0 0 0 1px rgba(230,47,62,.3),0 0 13px rgba(235,45,61,.58),inset 0 1px 5px rgba(255,255,255,.65)!important}
+/* Dashboard figures use the exact original count/amount formatting and remain in the same three-row footprint. */
+:root:root:root:root:root:root:root #t_dash .kp>div{background:linear-gradient(145deg,rgba(255,255,255,.98),var(--kp-tint,#f5faf7))!important;border:1px solid rgba(255,255,255,.96)!important;box-shadow:0 3px 0 var(--kp-edge,#c7ded0),0 5px 10px rgba(34,72,50,.09),inset 0 1px 0 rgba(255,255,255,.98)!important}
+:root:root:root:root:root:root:root #t_dash .kp>div.kp-pop{--kp-tint:#edf9f2;--kp-edge:#add9bd}
+:root:root:root:root:root:root:root #t_dash .kp>div.kp-paid{--kp-tint:#eff9f3;--kp-edge:#b6ddc4}
+:root:root:root:root:root:root:root #t_dash .kp>div.kp-due{--kp-tint:#fff8eb;--kp-edge:#ecd8a9}
+:root:root:root:root:root:root:root #t_dash .kp>div.kp-late{--kp-tint:#fff3f0;--kp-edge:#eac3b8}
+:root:root:root:root:root:root:root #t_dash .kp>div.kp-expense{--kp-tint:#f5f1fb;--kp-edge:#d1c5e7}
+:root:root:root:root:root:root:root #t_dash .kp>div:active{transform:translateY(3px) scale(.995);box-shadow:0 1px 0 var(--kp-edge,#c7ded0),0 2px 5px rgba(34,72,50,.1),inset 0 3px 7px rgba(45,79,58,.14)!important;filter:saturate(1.06)}
+</style>
 </head><body>
 <script>
 /* Detect operating system and choose the matching application shell.
@@ -1856,7 +1875,7 @@ if(H.pending())H.askPending(go);else go()},true);
 <script src="payroll-core.js"></script>
 <script>
 (async()=>{
-{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.8.8',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
+{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.8.9',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
 const licenseBootPromise=window.schoolyarBridge?window.schoolyarBridge.getLicenseState().catch(()=>null):Promise.resolve(null);
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'],SEA=['بهار','تابستان','پاییز','زمستان'];
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),en=s=>String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
