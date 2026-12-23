@@ -1570,30 +1570,35 @@ body.role-user :is([data-a="pdel"],[data-a="gbdel"],[data-a="fdel"],[data-a="ede
 :root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="dash"] .setia-mobile-icon,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="rep"] .setia-mobile-icon,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="reports"] .setia-mobile-icon,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="bale"] .setia-mobile-icon,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="settings"] .setia-mobile-icon{display:block!important;width:26px!important;height:26px!important;margin:3px 0!important}
 :root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="dash"] .nav-label,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="rep"] .nav-label,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="reports"] .nav-label,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="bale"] .nav-label,:root:root:root:root:root:root:root:root:root:root:root:root:root[data-edition="mobile"] body:not(.desktop-windows-wide) .bn button[data-tb="settings"] .nav-label{display:block!important;line-height:1.2!important;margin:0!important;text-align:center!important;white-space:nowrap!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important}
 </style>
-<style id="v288-dashboard-refresh">
-/* Dashboard refresh only: preserve the existing main navigation, right sidebar and logo. */
-#t_dash{background:#fbfaf4!important} #t_dash .dash{color:#173f35}
-#t_dash .kp{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:14px 0 18px;align-items:stretch}
-#t_dash .kp>div{min-width:0;min-height:112px;border-radius:20px!important;padding:17px 15px!important;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;position:relative;overflow:hidden;border:1px solid rgba(32,112,89,.15)!important;box-shadow:0 7px 20px rgba(29,76,59,.08)!important}
-#t_dash .kp>div:before{content:"";position:absolute;width:110px;height:110px;border-radius:50%;top:-58px;inset-inline-start:-35px;background:rgba(255,255,255,.32)}
-#t_dash .kp>div span{font-size:14px!important;font-weight:650;color:#315d4d!important;line-height:1.7;position:relative}
-#t_dash .kp>div b{font-size:clamp(20px,2.1vw,27px)!important;font-weight:850!important;color:#174f3e!important;line-height:1.5;overflow-wrap:anywhere;position:relative}
-#t_dash .kp>div small{font-size:11px;color:#668477;margin-top:3px;position:relative}
-#t_dash .kp>.kp-school{grid-column:span 2;display:grid!important;grid-template-columns:1fr 1px 1fr;grid-template-rows:1fr;align-items:center;gap:12px;padding:15px 20px!important;min-height:126px;background:linear-gradient(115deg,#e4f2e8 0%,#f8f6e8 52%,#d4eadc 100%)!important;border:1px solid #a9cdb6!important;box-shadow:0 8px 22px rgba(29,91,67,.12)!important}
-#t_dash .kp-school-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0}
-#t_dash .kp-school-item span{font-size:15px!important;color:#285d49!important} #t_dash .kp-school-item b{font-size:clamp(27px,3vw,36px)!important;color:#075b48!important}
-#t_dash .kp-divider{display:block;width:1px;height:65%;background:#83b39a}
-#t_dash .kp .kp-received{background:linear-gradient(145deg,#e6f5e9,#ccebd8)!important;border-color:#a9d6b7!important}
-#t_dash .kp .kp-unreceived{background:linear-gradient(145deg,#e8f2f7,#d7e8ef)!important;border-color:#b7d2df!important}
-#t_dash .kp .kp-overdue{background:linear-gradient(145deg,#fbf1dc,#f4e4c2)!important;border-color:#e6cf9e!important}
-#t_dash .kp .kp-expenses{background:linear-gradient(145deg,#eeeaf7,#e1dcef)!important;border-color:#cbc1df!important}
-#t_dash .kp .kp-stat b.kg,#t_dash .kp .kp-stat b.kb,#t_dash .kp .kp-stat b.late{color:#174f3e!important}
-#t_dash .gd{background:linear-gradient(145deg,#edf5ed,#e2eee5)!important;border:1px solid #c8ddce;border-radius:18px!important;box-shadow:0 4px 13px rgba(30,80,59,.055);padding:8px!important}
-#t_dash .gd>summary{padding:11px 12px!important} #t_dash .gd .gt{color:#174f3e!important;font-size:18px!important} #t_dash .gd .gt small{color:#557765!important;font-size:13px!important}
-#t_dash .gd>.cc2{background:#fbfdf9!important;border:1px solid #e0ebe2!important;border-radius:14px!important} #t_dash .gd>.cc2 .cr1{color:#1e4c3b} #t_dash .gd>.cc2 .cr2{color:#5c7869}
-#t_dash .dsb input{border-radius:14px!important;border:1px solid #b8d2c2!important;background:#f8fcf8!important;box-shadow:0 3px 12px rgba(30,80,59,.06)}
-@media(max-width:640px){#t_dash .kp{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;margin:12px 0 15px}#t_dash .kp>.kp-school{grid-column:1/-1;min-height:106px;padding:12px 10px!important;gap:8px}#t_dash .kp-school-item span{font-size:13px!important}#t_dash .kp-school-item b{font-size:29px!important}#t_dash .kp-divider{height:60%}#t_dash .kp>div{min-height:102px;padding:12px 8px!important;border-radius:17px!important}#t_dash .kp>div span{font-size:12px!important;line-height:1.65}#t_dash .kp>div b{font-size:18px!important;line-height:1.6}#t_dash .kp>div small{font-size:10px}#t_dash .gd{margin:9px 0;padding:6px!important}#t_dash .gd>summary{padding:9px 8px!important}#t_dash .gd .gt{font-size:15px!important}#t_dash .gd .gt small{font-size:11px!important}}
-@media(min-width:641px){#t_dash .kp>.kp-school{grid-column:span 2}}
+<style id="dashboard-glass-press-v1">
+/* Dashboard statistic fields: glassy raised buttons within the existing compact 3-row grid. */
+#t_dash .kp{grid-template-columns:1fr 1fr!important;gap:8px!important;margin-bottom:8px!important}
+#t_dash .kp>div{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;min-height:38px;padding:6px 12px!important;border:1px solid rgba(255,255,255,.96)!important;border-radius:13px!important;background:linear-gradient(145deg,rgba(255,255,255,.98),var(--kp-tint,#f5faf7))!important;box-shadow:0 3px 0 var(--kp-edge,#c7ded0),0 5px 10px rgba(34,72,50,.09),inset 0 1px 0 rgba(255,255,255,.98)!important;transition:transform .09s ease,box-shadow .09s ease,filter .09s ease;-webkit-tap-highlight-color:transparent;user-select:none}
+#t_dash .kp>div:before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:48%;background:linear-gradient(180deg,rgba(255,255,255,.72),transparent);pointer-events:none}
+#t_dash .kp>div:active{transform:translateY(3px) scale(.995);box-shadow:0 1px 0 var(--kp-edge,#c7ded0),0 2px 5px rgba(34,72,50,.1),inset 0 3px 7px rgba(45,79,58,.14)!important;filter:saturate(1.06)}
+#t_dash .kp>div:focus-visible{outline:2px solid #58bc91;outline-offset:2px}
+#t_dash .kp>div.kp-pop{grid-column:1/-1;display:flex;align-items:center;justify-content:space-evenly;gap:10px;--kp-tint:#edf9f2;--kp-edge:#add9bd}
+#t_dash .kp .kp-pop-stat{display:flex;align-items:baseline;justify-content:center;gap:9px;flex:1;white-space:nowrap}
+#t_dash .kp .kp-pop-stat>span{font-size:13px!important;color:#567460!important;line-height:1.35}
+#t_dash .kp .kp-pop-stat>b{font-size:17px!important;color:#16764a!important;line-height:1.35}
+#t_dash .kp .kp-pop-divider{display:block;width:1px;height:20px;flex:0 0 1px;background:#cfe4d6}
+#t_dash .kp>div.kp-paid{--kp-tint:#eff9f3;--kp-edge:#b6ddc4}
+#t_dash .kp>div.kp-due{--kp-tint:#fff8eb;--kp-edge:#ecd8a9}
+#t_dash .kp>div.kp-late{--kp-tint:#fff3f0;--kp-edge:#eac3b8}
+#t_dash .kp>div.kp-expense{--kp-tint:#f5f1fb;--kp-edge:#d1c5e7}
+#t_dash .kp>div.kp-paid b{color:#22794f!important}
+#t_dash .kp>div.kp-due b{color:#a7771a!important}
+#t_dash .kp>div.kp-late b{color:#ba6252!important}
+#t_dash .kp>div.kp-expense b{color:#765eaa!important}
+/* Preserve menu position, dimensions and active-page styling; add only a raised edge and key-like press feedback. */
+:root:root:root body.platform-desktop .bn button[data-tb],:root:root:root body.desktop-windows-wide .bn button[data-tb]{transition:transform .09s ease,box-shadow .09s ease,filter .09s ease!important;box-shadow:0 3px 0 rgba(22,112,81,.22),0 5px 9px rgba(20,74,56,.12),inset 0 1px 0 rgba(255,255,255,.55)!important;-webkit-tap-highlight-color:transparent}
+:root:root:root body.platform-desktop .bn button[data-tb]:active,:root:root:root body.desktop-windows-wide .bn button[data-tb]:active{transform:translateY(3px)!important;box-shadow:0 1px 0 rgba(22,112,81,.22),0 2px 4px rgba(20,74,56,.11),inset 0 3px 7px rgba(23,77,57,.2)!important;filter:saturate(1.08)}
+:root:root:root body.platform-desktop .bn button[data-tb]:focus-visible,:root:root:root body.desktop-windows-wide .bn button[data-tb]:focus-visible{outline:2px solid #55bb91!important;outline-offset:2px}
+/* The same tactile press response also applies when the mobile bottom menu is shown. */
+:root:root:root .bn button[data-tb]{transition:transform .09s ease,box-shadow .09s ease,filter .09s ease!important;box-shadow:0 3px 0 rgba(22,112,81,.22),0 5px 9px rgba(20,74,56,.12),inset 0 1px 0 rgba(255,255,255,.55)!important;-webkit-tap-highlight-color:transparent}
+:root:root:root .bn button[data-tb]:active{transform:translateY(2px)!important;box-shadow:0 1px 0 rgba(22,112,81,.22),0 2px 4px rgba(20,74,56,.11),inset 0 3px 7px rgba(23,77,57,.2)!important;filter:saturate(1.08)}
+:root:root:root .bn button[data-tb]:focus-visible{outline:2px solid #55bb91!important;outline-offset:2px}
+@media(max-width:760px){#t_dash .kp>div{min-height:36px;padding:5px 9px!important}#t_dash .kp .kp-pop-stat{gap:6px}#t_dash .kp .kp-pop-stat>span{font-size:11px!important}#t_dash .kp .kp-pop-stat>b{font-size:16px!important}#t_dash .kp>div:active{transform:translateY(2px) scale(.995)}}
 </style>
 </head><body>
 <script>
@@ -2590,7 +2595,7 @@ setInterval(()=>{try{envUpd()}catch(e){}},600000);
 const TT=t=>'<div class="ttl"><span class="tl">'+t+'</span>'+(t==='داشبورد'?dsBox():'')+'</div>';
 function payrollCost(x){if(!x)return 0;if(x.gross!=null)return (Number(x.gross)||0)+(Number(x.employerInsurance)||0)+(Number(x.unemploymentInsurance)||0);const p=x.ps||{},gross=(Number(p.pb)||0)+(Number(p.pa)||0)+(Number(p.po)||0);return gross+(Number(p.er)||0)+(Number(p.un)||0)}
 function rDash(){let n=0,tot=0,paid=0,od=0;S.students.forEach(s=>{const t=stats(s.id);n++;tot+=t.tot-(t.dorm||0);paid+=t.paid+t.cr;od+=t.od});const payroll=S.payroll||[],legacyPayroll=(S.exp||[]).filter(x=>x.head===PAYS&&!payroll.some(p=>p.emp===x.emp&&p.d===x.d)),ex=S.exp.filter(x=>x.head!==PAYS).reduce((a,x)=>a+(Number(x.a)||0),0)+manualExpRows().reduce((a,x)=>a+x.a,0)+payroll.reduce((a,x)=>a+payrollCost(x),0)+legacyPayroll.reduce((a,x)=>a+payrollCost(x),0),searching=!!dashQ.trim();
- const summary=searching?'':'<div class="kp"><div class="kp-school"><section class="kp-school-item"><span>تعداد دانش‌آموزان</span><b>'+fa(n)+'</b></section><i class="kp-divider" aria-hidden="true"></i><section class="kp-school-item"><span>تعداد کلاس‌ها</span><b>'+fa(S.classes.length)+'</b></section></div><div class="kp-stat kp-received"><span>مطالبات وصول‌شده</span><b class="kg">'+money(paid)+'</b><small>مجموع دریافت‌ها</small></div><div class="kp-stat kp-unreceived"><span>مطالبات وصول‌نشده</span><b class="kb">'+money(tot-paid)+'</b><small>مانده قابل وصول</small></div><div class="kp-stat kp-overdue"><span>مطالبات سررسید گذشته</span><b class="late">'+money(od)+'</b><small>نیازمند پیگیری</small></div><div class="kp-stat kp-expenses"><span>جمع هزینه‌ها</span><b>'+money(ex)+'</b><small>هزینه‌های ثبت‌شده</small></div></div>';
+ const summary=searching?'':'<div class="kp"><div class="kp-pop"><span class="kp-pop-stat"><span>تعداد دانش‌آموزان</span><b>'+fa(n)+'</b></span><span class="kp-pop-divider" aria-hidden="true"></span><span class="kp-pop-stat"><span>تعداد کلاس‌ها</span><b>'+fa(S.classes.length)+'</b></span></div><div class="kp-paid"><span>مجموع مطالبات وصول‌شده</span><b class="kg">'+money(paid)+'</b></div><div class="kp-due"><span>مجموع مطالبات وصول‌نشده</span><b class="kb">'+money(tot-paid)+'</b></div><div class="kp-late"><span>مجموع مطالبات سررسید گذشته</span><b class="late">'+money(od)+'</b></div><div class="kp-expense"><span>جمع هزینه‌ها</span><b>'+money(ex)+'</b></div></div>';
  const install=searching?'':(dip?'<button class="hxb" data-a="inst">نصب برنامه روی گوشی یا رایانه</button>':'');
  let h=TT('داشبورد')+'<div class="dash">'+acctBanner()+summary+install+'<div id="dsmain">'+dashMain()+'</div>';
  $('t_dash').innerHTML=h+'</div>';dashHide()}
