@@ -33,9 +33,42 @@ test('2.9.1 UI: settings, payroll and student controls keep their backgrounds wi
   assert.ok(mobile.includes('#t_stu .stu-controls>.stu-parent:nth-of-type(1)'));
 });
 
+test('2.9.2 UI: dashboard gets cool glass surfaces and distinct muted grade accents without layout rules', () => {
+  const marker = 'Reference-inspired dashboard surfaces';
+  assert.ok(ui.includes(marker));
+  const dashboard = ui.split(marker)[1] || '';
+  for (const rule of ['#t_dash{background:linear-gradient', '#t_dash .ttl{background:linear-gradient', '#t_dash details.gd:nth-of-type(2)', '#t_dash details.gd:nth-of-type(6)', '--gd-accent', 'details.gd[open]>summary']) assert.ok(dashboard.includes(rule), rule);
+  for (const rule of ['Second reference pass', '--rf-halo:#D6E6DA', '--rf-disc:#F1F3F0', '--rf-arrow:#155F4D', '--kp-tint:#eaf8ef', 'kp-due>b{color:#236895', 'details.gd{border-color:#cbdde4']) assert.ok(dashboard.includes(rule), rule);
+  for (const property of ['padding:', 'margin:', 'width:', 'height:', 'gap:', 'grid-', 'flex-']) assert.ok(!dashboard.includes(property), `unexpected layout change: ${property}`);
+  assert.ok(dashboard.includes('details.gd>summary:active{transform:translateY(2px)'));
+  assert.ok(mobile.includes(marker));
+});
+
 test('2.9.1 UI: dashboard class roster button stays pinned to the physical left edge', () => {
   assert.ok(ui.includes('#t_dash .cc2 .cr2 .wb'));
   assert.ok(ui.includes('margin-right:auto!important'));
   assert.ok(ui.includes('margin-inline-start:0!important'));
   assert.ok(mobile.includes('margin-right:auto!important'));
+});
+
+test('2.9.2 UI: settings and payroll accordion tabs match student geometry and retain the accent wash', () => {
+  const marker = 'Settings and payroll accordion tabs';
+  const tabs = ui.split(marker)[1]?.split('Reference-inspired dashboard surfaces')[0] || '';
+  for (const rule of ['#t_set details.settings-group>summary.st', '#t_set #payGroup>summary.st', '#s_pay details.pay-acc>summary.st', '#t_pay details.pay-acc>summary.st', 'width:calc(100% + 24px)!important', 'min-height:54px!important', 'width:32px!important;height:32px!important', 'margin:0 -12px!important', 'padding:11px 14px!important', 'text-align:right!important', 'direction:rtl!important', 'border-radius:20px!important', 'color-mix(in srgb,var(--tab-accent', 'margin:4px 0!important']) assert.ok(tabs.includes(rule), rule);
+  const arrowRing = html.split('<style id="accordion-tab-chevron-green-ring">')[1]?.split('</style>')[0] || '';
+  for (const rule of ['#t_set :is(details.settings-group,#payGroup)>summary.st>.dues-chevron', 'border:2px solid #438f55!important', 'border-radius:50%!important', '0 0 0 2px rgba(67,143,85,.20)']) assert.ok(arrowRing.includes(rule), rule);
+  assert.ok(mobile.includes('id="accordion-tab-chevron-green-ring"'));
+  assert.ok(mobile.includes('color-mix(in srgb,var(--tab-accent'));
+  assert.ok(mobile.includes('width:calc(100% + 24px)!important'));
+});
+
+test('2.9.2 UI: every login keypad key has a green ring and glass press feedback without geometry changes', () => {
+  const ring = html.split('<style id="login-keypad-green-ring">')[1]?.split('</style>')[0] || '';
+  assert.ok(ring.includes('.hxo.hxlg .pgrid button{'));
+  assert.ok(ring.includes('.hxo.hxlg .pgrid button.pt{'));
+  assert.ok(ring.includes('border:2px solid #438f55!important'));
+  assert.ok(ring.includes('0 0 0 3px rgba(67,143,85,.28)'));
+  assert.ok(ring.includes('button:active{transform:scale(.93)!important'));
+  for (const property of ['width:', 'height:', 'gap:', 'grid-template-columns:']) assert.ok(!ring.includes(property), `unexpected keypad geometry change: ${property}`);
+  assert.ok(mobile.includes('id="login-keypad-green-ring"'));
 });

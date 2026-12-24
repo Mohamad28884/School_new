@@ -1693,8 +1693,74 @@ body.role-user :is([data-a="pdel"],[data-a="gbdel"],[data-a="fdel"],[data-a="ede
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_stu .stu-controls>.stu-parent:nth-of-type(5){border-right:3px solid #d1c5e7!important}
 /* Keep the class roster action pinned to the physical left edge in RTL and LTR flex rows. */
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .cc2 .cr2 .wb{float:none!important;margin-inline-start:0!important;margin-right:auto!important;margin-left:0!important;align-self:flex-start!important}
+/* Settings and payroll accordion tabs now follow the student-management row geometry, with tighter gaps and a soft right-edge wash. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay details.pay-acc,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set #payGroup{margin:4px 0!important;padding:0 12px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group{--tab-accent:#5b9d6d}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group:nth-of-type(2){--tab-accent:#5d91b2}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group:nth-of-type(3){--tab-accent:#b18d45}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group:nth-of-type(4){--tab-accent:#b9786e}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group:nth-of-type(5){--tab-accent:#8b7cb1}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set #payGroup{--tab-accent:#b18d45}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-acc[data-pp="monthly"],:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay .pay-acc[data-pp="monthly"]{--tab-accent:#5b9d6d}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-acc[data-pp="slips"],:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay .pay-acc[data-pp="slips"]{--tab-accent:#6b98a4}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-acc[data-pp="ins"],:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay .pay-acc[data-pp="ins"]{--tab-accent:#5d91b2}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-acc[data-pp="base"],:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay .pay-acc[data-pp="base"]{--tab-accent:#8b7cb1}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-acc[data-pp="tax"],:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay .pay-acc[data-pp="tax"]{--tab-accent:#b18d45}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group>summary.st,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set #payGroup>summary.st,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc>summary.st,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay details.pay-acc>summary.st{box-sizing:border-box!important;width:calc(100% + 24px)!important;min-height:54px!important;margin:0 -12px!important;padding:11px 14px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;text-align:right!important;direction:rtl!important;font-size:15px!important;font-weight:700!important;line-height:1.5!important;border:0!important;border-right:4px solid var(--tab-accent,#5b9d6d)!important;border-radius:20px!important;background:linear-gradient(270deg,color-mix(in srgb,var(--tab-accent,#5b9d6d) 26%,#e9efe5) 0%,color-mix(in srgb,var(--tab-accent,#5b9d6d) 12%,#e9efe5) 46px,rgba(233,239,229,0) 82px),var(--rf-inner,#e9efe5)!important;box-shadow:none!important;color:var(--tx,#203a30)!important;transition:transform .09s ease,filter .12s ease!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group[open]>summary.st,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set #payGroup[open]>summary.st,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc[open]>summary.st,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay details.pay-acc[open]>summary.st{margin-bottom:6px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group>summary.st>.dues-chevron,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set #payGroup>summary.st>.dues-chevron,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc>summary.st>.dues-chevron,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay details.pay-acc>summary.st>.dues-chevron{box-sizing:border-box!important;width:32px!important;height:32px!important;min-width:32px!important;flex:0 0 32px!important;margin:0 7px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group>summary.st:active,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set #payGroup>summary.st:active,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc>summary.st:active,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay details.pay-acc>summary.st:active{transform:translateY(2px)!important;filter:saturate(.98)!important}
+/* Reference-inspired dashboard surfaces: color, glass and depth only; preserve every existing position and size. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash{background:linear-gradient(145deg,#ffffff 0%,#f8fcff 62%,#eff9fc 100%)!important;border-color:#b8dce9!important;box-shadow:0 10px 28px rgba(21,110,148,.12),inset 0 1px 0 rgba(255,255,255,.96)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .ttl{background:linear-gradient(100deg,#e8f7fb 0%,#dff3f8 55%,#f3fbfd 100%)!important;border-radius:14px!important;box-shadow:inset 0 0 0 1px rgba(138,201,218,.48),inset 0 1px 0 rgba(255,255,255,.95)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .ttl .tl{color:#174b70!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .ttl>.dsb input{background:linear-gradient(180deg,#ffffff,#f3fbfe)!important;border-color:#a9d5e3!important;box-shadow:inset 0 2px 5px rgba(28,91,120,.06),0 3px 9px rgba(28,128,158,.08)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd{--gd-wash:#edf9fc;--gd-edge:#c2e5ed;--gd-accent:#3aacc3;--gd-body:#f7fcfe;background:linear-gradient(145deg,#ffffff 0%,#f4fbfd 100%)!important;border-color:var(--gd-edge)!important;box-shadow:0 3px 0 var(--gd-edge),0 6px 14px rgba(20,94,130,.08),inset 0 1px 0 rgba(255,255,255,.88)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd:nth-of-type(2){--gd-wash:#f2effb;--gd-edge:#d8d1ef;--gd-accent:#8978cc;--gd-body:#fbfafe}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd:nth-of-type(3){--gd-wash:#edf8f2;--gd-edge:#c6e5d1;--gd-accent:#46a77b;--gd-body:#f8fcf9}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd:nth-of-type(4){--gd-wash:#eef6fc;--gd-edge:#c9deec;--gd-accent:#4e92c0;--gd-body:#f8fbfe}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd:nth-of-type(5){--gd-wash:#fff3ef;--gd-edge:#efd2c9;--gd-accent:#d48475;--gd-body:#fffaf8}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd:nth-of-type(6){--gd-wash:#fff9eb;--gd-edge:#ecdfb7;--gd-accent:#cba34a;--gd-body:#fffdf7}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd::before{background:linear-gradient(180deg,var(--gd-accent),color-mix(in srgb,var(--gd-accent),#174b70 28%))!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd[open]{background:linear-gradient(145deg,#ffffff,var(--gd-wash))!important;border-color:var(--gd-edge)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd[open]>summary{background:var(--gd-wash)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd>summary .gt{color:#174b70!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd>.cc2{background:linear-gradient(180deg,var(--gd-body),#ffffff)!important;border-top-color:var(--gd-edge)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd>summary{transition:transform .09s ease,filter .09s ease,box-shadow .09s ease!important;-webkit-tap-highlight-color:transparent}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd>summary:active{transform:translateY(2px) scale(.997)!important;box-shadow:inset 0 2px 5px rgba(19,89,116,.14)!important;filter:saturate(.97)!important}
+/* Second reference pass: semantic soft colors, stronger blue glass frame, and color limited to each row's right accent. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash{--rf-halo:#D6E6DA;--rf-disc:#F1F3F0;--rf-arrow:#155F4D;background:linear-gradient(145deg,#ffffff 0%,#f7fcff 62%,#eaf7fb 100%)!important;border-color:#86cfe0!important;box-shadow:0 0 0 2px rgba(93,198,222,.18),0 12px 30px rgba(22,116,155,.16),inset 0 0 0 1px rgba(255,255,255,.98)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .ttl{background:linear-gradient(100deg,#e2f7fb 0%,#c9edf5 55%,#edfafe 100%)!important;box-shadow:inset 0 0 0 1px rgba(94,185,207,.64),inset 0 1px 0 #ffffff,0 3px 0 rgba(91,174,195,.17)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .ttl>.dsb input{background:linear-gradient(180deg,#ffffff,#f7fcfe)!important;border-color:#a8c3ce!important;box-shadow:inset 0 2px 5px rgba(31,86,109,.08),0 3px 0 rgba(128,158,171,.20),0 5px 12px rgba(38,104,132,.10)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div{border-color:var(--kp-edge)!important;box-shadow:0 3px 0 var(--kp-edge),0 7px 14px rgba(25,92,121,.11),inset 0 1px 0 rgba(255,255,255,.98)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div::before{background:var(--kp-accent)!important;box-shadow:0 0 9px rgba(25,142,176,.20)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-pop{--kp-tint:#edf8fc;--kp-edge:#a9d8e6;--kp-accent:#329fbd}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-paid{--kp-tint:#eaf8ef;--kp-edge:#b8dfc7;--kp-accent:#2ba767}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-due{--kp-tint:#edf6fd;--kp-edge:#bdd9ed;--kp-accent:#398dc4}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-late{--kp-tint:#fff0f0;--kp-edge:#efc1c2;--kp-accent:#d65360}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-expense{--kp-tint:#fff7e5;--kp-edge:#ead6a4;--kp-accent:#cf9b28}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div:not(.kp-pop)>span{color:#38566c!important;font-weight:600!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp .kp-pop-stat>span{color:#38566c!important;font-weight:600!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp .kp-pop-stat:first-child>b{color:#148053!important;font-weight:800!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp .kp-pop-stat:last-child>b{color:#6952bd!important;font-weight:800!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-paid>b{color:#147347!important;font-weight:800!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-due>b{color:#236895!important;font-weight:800!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-late>b{color:#b23845!important;font-weight:800!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-expense>b{color:#916710!important;font-weight:800!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd{border-color:#cbdde4!important;box-shadow:0 3px 0 #d5e3e8,0 7px 16px rgba(25,86,112,.11),inset 0 1px 0 rgba(255,255,255,.95)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd[open]{border-color:#a9cfd9!important;box-shadow:0 4px 0 #c2dce3,0 8px 18px rgba(25,86,112,.14),inset 0 1px 0 #ffffff!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd>summary{background:linear-gradient(100deg,#ffffff,#f5fbfd)!important;box-shadow:inset 0 1px 0 #ffffff!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd[open]>summary{background:linear-gradient(100deg,#ffffff,var(--gd-wash))!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd>.cc2{border-top-color:#d5e4e9!important;background:linear-gradient(180deg,var(--gd-body),#ffffff)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd>summary .gt{color:#123f63!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash details.gd>summary .gt small{color:#3d5e73!important}
 </style>
 </head><body>
+<style id="login-keypad-green-ring">
+.hxo.hxlg .pgrid button{box-sizing:border-box!important;border:2px solid #438f55!important;background:linear-gradient(145deg,#fff 0%,#eff8f0 100%)!important;box-shadow:0 0 0 3px rgba(67,143,85,.28),0 5px 0 rgba(57,119,71,.2),0 8px 15px rgba(32,81,47,.13),inset 0 1px 0 rgba(255,255,255,.98)!important}
+.hxo.hxlg .pgrid button.pt{border:2px solid #438f55!important;background:linear-gradient(145deg,#fff 0%,#eff8f0 100%)!important;box-shadow:0 0 0 3px rgba(67,143,85,.28),0 5px 0 rgba(57,119,71,.2),0 8px 15px rgba(32,81,47,.13),inset 0 1px 0 rgba(255,255,255,.98)!important}
+.hxo.hxlg .pgrid button:active{transform:scale(.93)!important;box-shadow:0 0 0 3px rgba(67,143,85,.28),inset 0 3px 7px rgba(35,91,49,.2)!important}
+</style>
 <script>
 /* Detect operating system and choose the matching application shell.
    The same data model and business logic are shared across platforms. */
@@ -1950,7 +2016,7 @@ if(H.pending())H.askPending(go);else go()},true);
 <script src="payroll-core.js"></script>
 <script>
 (async()=>{
-{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.9.1',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
+{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.9.2',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
 const licenseBootPromise=window.schoolyarBridge?window.schoolyarBridge.getLicenseState().catch(()=>null):Promise.resolve(null);
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'],SEA=['بهار','تابستان','پاییز','زمستان'];
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),en=s=>String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -3316,5 +3382,9 @@ html[data-edition="mobile"] .tb-adv{display:none}
 .docT{margin:0!important;width:100%}.docT td,.docT th{border:0!important;border-bottom:1px solid #dfe9e2!important;padding:8px 12px!important}
 .docT th{background:#e5ece3;color:#0b4f66;text-align:right}.docT .k{width:42%;text-align:right;color:#47605a;font-size:13px}.docT .v{text-align:right;font-weight:600}
 :root:root:root:root #t_reports #jq{background:#fff!important}
+</style>
+<style id="accordion-tab-chevron-green-ring">
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set :is(details.settings-group,#payGroup)>summary.st>.dues-chevron,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc>summary.st>.dues-chevron,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay details.pay-acc>summary.st>.dues-chevron{box-sizing:border-box!important;border:2px solid #438f55!important;border-radius:50%!important;background:rgba(67,143,85,.18)!important;box-shadow:0 0 0 2px rgba(67,143,85,.20)!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set :is(details.settings-group,#payGroup)>summary.st>.dues-chevron>i,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc>summary.st>.dues-chevron>i,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_pay details.pay-acc>summary.st>.dues-chevron>i{width:25px!important;height:25px!important;border-radius:50%!important;background:transparent!important;box-shadow:none!important}
 </style>
 </body></html>
