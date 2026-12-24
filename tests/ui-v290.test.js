@@ -33,7 +33,7 @@ test('2.9.1 UI: settings, payroll and student controls keep their backgrounds wi
   assert.ok(mobile.includes('#t_stu .stu-controls>.stu-parent:nth-of-type(1)'));
 });
 
-test('2.9.2 UI: dashboard gets cool glass surfaces and distinct muted grade accents without layout rules', () => {
+test('2.9.3 UI: dashboard gets cool glass surfaces and distinct muted grade accents without layout rules', () => {
   const marker = 'Reference-inspired dashboard surfaces';
   assert.ok(ui.includes(marker));
   const dashboard = ui.split(marker)[1] || '';
@@ -51,21 +51,20 @@ test('2.9.1 UI: dashboard class roster button stays pinned to the physical left 
   assert.ok(mobile.includes('margin-right:auto!important'));
 });
 
-test('2.9.2 UI: settings and payroll accordion tabs match student geometry and retain the accent wash', () => {
+test('2.9.3 UI: settings and payroll tabs match student-control geometry, colors and relief', () => {
   const marker = 'Settings and payroll accordion tabs';
   const tabs = ui.split(marker)[1]?.split('Reference-inspired dashboard surfaces')[0] || '';
-  for (const rule of ['#t_set details.settings-group>summary.st', '#t_set #payGroup>summary.st', '#s_pay details.pay-acc>summary.st', '#t_pay details.pay-acc>summary.st', 'width:calc(100% + 24px)!important', 'min-height:54px!important', 'width:32px!important;height:32px!important', 'margin:0 -12px!important', 'padding:11px 14px!important', 'text-align:right!important', 'direction:rtl!important', 'border-radius:20px!important', 'color-mix(in srgb,var(--tab-accent', 'margin:4px 0!important']) assert.ok(tabs.includes(rule), rule);
+  for (const rule of ['#t_set details.settings-group>summary.st', '#t_set #payGroup>summary.st', '#s_pay details.pay-acc>summary.st', '#t_pay details.pay-acc>summary.st', 'width:calc(100% + 24px)!important', 'min-height:54px!important', 'width:32px!important;height:32px!important', 'margin:0 -12px!important', 'padding:11px 14px!important', 'text-align:right!important', 'direction:rtl!important']) assert.ok(tabs.includes(rule), rule);
   const arrowMatch = html.split('<style id="accordion-tab-chevron-student-match">')[1]?.split('</style>')[0] || '';
   for (const rule of ['#t_set details.settings-group>summary.st>.dues-chevron', 'width:32px!important;height:32px!important', 'border:0!important', 'background-color:var(--rf-disc,#F1F3F0)!important', 'background-image:var(--rf-chev)!important', 'background-size:62%!important', 'box-shadow:0 0 0 7px var(--rf-halo,#D6E6DA)!important', 'details.settings-group[open]>summary.st>.dues-chevron', 'details.pay-acc[open]>summary.st>.dues-chevron{transform:rotate(180deg)!important']) assert.ok(arrowMatch.includes(rule), rule);
   assert.ok(mobile.includes('id="accordion-tab-chevron-student-match"'));
-  const raised = html.split('<style id="settings-payroll-turquoise-raised">')[1]?.split('</style>')[0] || '';
-  for (const rule of ['--tab-accent:#2FB7B8!important', 'border-right:4px solid var(--tab-accent,#2FB7B8)!important', '0 3px 0 #bdd8d4', 'translateY(2px)']) assert.ok(raised.includes(rule), rule);
-  assert.ok(mobile.includes('id="settings-payroll-turquoise-raised"'));
-  assert.ok(mobile.includes('color-mix(in srgb,var(--tab-accent'));
-  assert.ok(mobile.includes('width:calc(100% + 24px)!important'));
+  const parity = html.split('<style id="settings-payroll-student-control-parity">')[1]?.split('</style>')[0] || '';
+  for (const rule of ['margin:9px 0!important', 'min-height:54px!important', 'font-family:Vazirmatn,Tahoma,sans-serif!important', 'line-height:1.75!important', 'border-radius:10px!important', 'background:var(--rf-inner,#e9efe5)!important', '0 4px 0 rgba(44,72,56,.22),0 6px 10px rgba(34,56,45,.12)!important', 'nth-of-type(5n+1)>summary.st{border-right-color:#b6ddc4!important', 'nth-of-type(5n+2)>summary.st{border-right-color:#b9d8e8!important', 'nth-of-type(5n+3)>summary.st', 'border-right-color:#ecd8a9!important', 'nth-of-type(5n+4)>summary.st{border-right-color:#eac3b8!important', 'nth-of-type(5n+5)>summary.st{border-right-color:#d1c5e7!important', 'data-pp="ins"]>summary.st{border-right-color:#ecd8a9!important', 'translateY(3px)!important']) assert.ok(parity.includes(rule), rule);
+  assert.ok(!parity.includes('color-mix('), 'the final student-parity surface must not add an accent wash');
+  assert.ok(mobile.includes('id="settings-payroll-student-control-parity"'));
 });
 
-test('2.9.2 UI: every login keypad key has a green ring and glass press feedback without geometry changes', () => {
+test('2.9.3 UI: every login keypad key has a green ring and glass press feedback without geometry changes', () => {
   const ring = html.split('<style id="login-keypad-green-ring">')[1]?.split('</style>')[0] || '';
   assert.ok(ring.includes('.hxo.hxlg .pgrid button{'));
   assert.ok(ring.includes('.hxo.hxlg .pgrid button.pt{'));
