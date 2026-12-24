@@ -55,9 +55,12 @@ test('2.9.2 UI: settings and payroll accordion tabs match student geometry and r
   const marker = 'Settings and payroll accordion tabs';
   const tabs = ui.split(marker)[1]?.split('Reference-inspired dashboard surfaces')[0] || '';
   for (const rule of ['#t_set details.settings-group>summary.st', '#t_set #payGroup>summary.st', '#s_pay details.pay-acc>summary.st', '#t_pay details.pay-acc>summary.st', 'width:calc(100% + 24px)!important', 'min-height:54px!important', 'width:32px!important;height:32px!important', 'margin:0 -12px!important', 'padding:11px 14px!important', 'text-align:right!important', 'direction:rtl!important', 'border-radius:20px!important', 'color-mix(in srgb,var(--tab-accent', 'margin:4px 0!important']) assert.ok(tabs.includes(rule), rule);
-  const arrowRing = html.split('<style id="accordion-tab-chevron-green-ring">')[1]?.split('</style>')[0] || '';
-  for (const rule of ['#t_set :is(details.settings-group,#payGroup)>summary.st>.dues-chevron', 'border:2px solid #438f55!important', 'border-radius:50%!important', '0 0 0 2px rgba(67,143,85,.20)']) assert.ok(arrowRing.includes(rule), rule);
-  assert.ok(mobile.includes('id="accordion-tab-chevron-green-ring"'));
+  const arrowMatch = html.split('<style id="accordion-tab-chevron-student-match">')[1]?.split('</style>')[0] || '';
+  for (const rule of ['#t_set details.settings-group>summary.st>.dues-chevron', 'width:32px!important;height:32px!important', 'border:0!important', 'background-color:var(--rf-disc,#F1F3F0)!important', 'background-image:var(--rf-chev)!important', 'background-size:62%!important', 'box-shadow:0 0 0 7px var(--rf-halo,#D6E6DA)!important', 'details.settings-group[open]>summary.st>.dues-chevron', 'details.pay-acc[open]>summary.st>.dues-chevron{transform:rotate(180deg)!important']) assert.ok(arrowMatch.includes(rule), rule);
+  assert.ok(mobile.includes('id="accordion-tab-chevron-student-match"'));
+  const raised = html.split('<style id="settings-payroll-turquoise-raised">')[1]?.split('</style>')[0] || '';
+  for (const rule of ['--tab-accent:#2FB7B8!important', 'border-right:4px solid var(--tab-accent,#2FB7B8)!important', '0 3px 0 #bdd8d4', 'translateY(2px)']) assert.ok(raised.includes(rule), rule);
+  assert.ok(mobile.includes('id="settings-payroll-turquoise-raised"'));
   assert.ok(mobile.includes('color-mix(in srgb,var(--tab-accent'));
   assert.ok(mobile.includes('width:calc(100% + 24px)!important'));
 });
@@ -66,8 +69,8 @@ test('2.9.2 UI: every login keypad key has a green ring and glass press feedback
   const ring = html.split('<style id="login-keypad-green-ring">')[1]?.split('</style>')[0] || '';
   assert.ok(ring.includes('.hxo.hxlg .pgrid button{'));
   assert.ok(ring.includes('.hxo.hxlg .pgrid button.pt{'));
-  assert.ok(ring.includes('border:2px solid #438f55!important'));
-  assert.ok(ring.includes('0 0 0 3px rgba(67,143,85,.28)'));
+  assert.ok(ring.includes('border:1px solid #2FB7B8!important'));
+  assert.ok(ring.includes('0 0 0 1px rgba(47,183,184,.20)'));
   assert.ok(ring.includes('button:active{transform:scale(.93)!important'));
   for (const property of ['width:', 'height:', 'gap:', 'grid-template-columns:']) assert.ok(!ring.includes(property), `unexpected keypad geometry change: ${property}`);
   assert.ok(mobile.includes('id="login-keypad-green-ring"'));
