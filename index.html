@@ -1659,6 +1659,40 @@ body.role-user :is([data-a="pdel"],[data-a="gbdel"],[data-a="fdel"],[data-a="ede
 :root:root:root:root:root:root:root:root:root:root:root:root:root:root #nav-report-links .nav-report-inner>button[data-id="cf"]{--r-accent:#7a96a0;--r-tint:#eff4f5}
 /* Keep the paired class and student statistics in one row on phones without adding dashboard height. */
 @media(max-width:760px){:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp>div.kp-pop{grid-column:1/-1!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-evenly!important;gap:8px!important}:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .kp .kp-pop-stat{flex:1 1 0!important;min-width:0!important;white-space:nowrap!important;justify-content:center!important;gap:5px!important}}
+/* Tighter internal tabs on Windows and mobile; the main navigation bar remains untouched. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .sgm,:root:root:root:root:root:root:root:root:root:root:root:root:root:root .pay-tabs,:root:root:root:root:root:root:root:root:root:root:root:root:root:root .staff-tabs,:root:root:root:root:root:root:root:root:root:root:root:root:root:root .acc-tabs,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_stu .seg,:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_stu .stu-tabs{gap:4px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .staff-tabs,:root:root:root:root:root:root:root:root:root:root:root:root:root:root .acc-tabs{gap:3px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-tabs{gap:4px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-tabs button{min-width:160px!important}
+/* Compact inline fields had zero horizontal inset; give their text a comfortable 12px start. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fb>input:not([type=checkbox]):not([type=radio]),:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fb>select,:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fb>textarea{padding-inline:12px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-modal .fb input:not([type=checkbox]):not([type=radio]){padding-inline:14px!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root .fm-modal .fb select{padding-right:14px!important;padding-left:36px!important}
+/* Keep each tab's existing surface; use only a slim, muted right-side edge like dashboard statistics. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group>summary.st{border-right:3px solid #b6ddc4!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group:nth-of-type(2)>summary.st{border-right-color:#b9d8e8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group:nth-of-type(3)>summary.st{border-right-color:#ecd8a9!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group:nth-of-type(4)>summary.st{border-right-color:#eac3b8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_set details.settings-group:nth-of-type(5)>summary.st{border-right-color:#d1c5e7!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #staffGroup>summary.st{border-right-color:#b9d8e8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #payGroup>summary.st{border-right-color:#ecd8a9!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #baleGroup>summary.st{border-right-color:#d1c5e7!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #cartGroup>summary.st{border-right-color:#b6ddc4!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #notifGroup>summary.st{border-right-color:#eac3b8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #accountsGroup>summary.st{border-right-color:#b9d8e8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-tabs button:nth-child(1){border-right:3px solid #b6ddc4!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-tabs button:nth-child(2){border-right:3px solid #b9d8e8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay .pay-tabs button:nth-child(3){border-right:3px solid #ecd8a9!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc[data-pp="monthly"]>summary{border-right:3px solid #b6ddc4!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc[data-pp="ins"]>summary{border-right:3px solid #b9d8e8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #s_pay details.pay-acc[data-pp="tax"]>summary{border-right:3px solid #ecd8a9!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_stu .stu-controls>.stu-parent:nth-of-type(1){border-right:3px solid #b6ddc4!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_stu .stu-controls>.stu-parent:nth-of-type(2){border-right:3px solid #b9d8e8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_stu .stu-controls>.stu-parent:nth-of-type(3){border-right:3px solid #ecd8a9!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_stu .stu-controls>.stu-parent:nth-of-type(4){border-right:3px solid #eac3b8!important}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_stu .stu-controls>.stu-parent:nth-of-type(5){border-right:3px solid #d1c5e7!important}
+/* Keep the class roster action pinned to the physical left edge in RTL and LTR flex rows. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root #t_dash .cc2 .cr2 .wb{float:none!important;margin-inline-start:0!important;margin-right:auto!important;margin-left:0!important;align-self:flex-start!important}
 </style>
 </head><body>
 <script>
@@ -1916,7 +1950,7 @@ if(H.pending())H.askPending(go);else go()},true);
 <script src="payroll-core.js"></script>
 <script>
 (async()=>{
-{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.9.0',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
+{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='2.9.1',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
 const licenseBootPromise=window.schoolyarBridge?window.schoolyarBridge.getLicenseState().catch(()=>null):Promise.resolve(null);
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'],SEA=['بهار','تابستان','پاییز','زمستان'];
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),en=s=>String(s||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
