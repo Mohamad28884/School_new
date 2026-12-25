@@ -119,6 +119,8 @@ test('main process and UI use the trusted clock and the new messages', () => {
   assert.match(main, /clockFloor/);
   assert.match(app, /verifySchoolLicense\(code,deviceId,nowMs\)/);
   assert.match(app, /st\.rollback\)\{showLicenseLock\(rollbackMessage\(st\),\{rollback:true\}\)/);
+  assert.match(app, /function rollbackMessage\(st\)\{const when=st&&st\.lastSeen\?dateOnlyToJalali\(st\.lastSeen\):''/);
+  assert.match(app, /function dateOnlyToJalali\(ms\).*return fd\(ds\(g2j\(d\.getFullYear\(\),d\.getMonth\(\)\+1,d\.getDate\(\)\)\)\)\}/);
   // 2.3.0: the clock is checked before login/registration, so a rolled-back date can never lead to a new account being created
   assert.ok(app.indexOf('await rollbackPreGate();') < app.indexOf('await HX.gate();'));
   assert.match(app, /window\.__dbHas\?ov\(/);
