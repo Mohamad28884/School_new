@@ -2088,7 +2088,7 @@ if(H.pending())H.askPending(go);else go()},true);
 <script src="payroll-core.js"></script>
 <script>
 (async()=>{
-{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='4.2.4',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
+{const st0=window.scrollTo.bind(window);window.scrollTo=function(a,b){let t=0;if(a&&typeof a==='object')t=a.top||0;else t=b||0;const bd=document.body;if(bd&&document.body.classList.contains('platform-desktop')&&getComputedStyle(bd).overflowY!=='visible'){bd.scrollTop=t}else st0.apply(window,arguments)}} const $=i=>document.getElementById(i),APP_VER='4.2.5',SCHEMA_ID='MADRASEYAR-DATA-3',ACCT_VER=3,RETIRED_KEYS=new Set(['ar','salary_pay','ins_pay','tax_pay','oth_pay','student_credit']),MOBILE_ED=document.documentElement.dataset.edition==='mobile';
 /* School logo (optional). Kept inside the school data, so backups carry it to other devices; a local copy lets the splash and login screens show it before sign-in. */
 function applyLogo(custom){document.querySelectorAll('.applogo,.brand-img,#lg img,#splash img').forEach(img=>{if(!img.dataset.def)img.dataset.def=img.getAttribute('src')||'';const def=img.classList.contains('applogo')?(MOBILE_ED?'brand-logo.png':'header-logo.png'):img.dataset.def,want=custom||def;img.classList.toggle('schlogo',!!custom);if(img.getAttribute('src')!==want)img.setAttribute('src',want)})}
 function syncLogo(){const u=(S&&S.logo)||'';try{if(u)localStorage.setItem('ms_logo',u);else localStorage.removeItem('ms_logo')}catch(e){}applyLogo(u)}
@@ -3772,5 +3772,5 @@ new MutationObserver(run).observe(document.body,{childList:true,subtree:true});r
 </script><script>document.addEventListener('change',e=>{if(e.target.id==='rmt'){const s=document.getElementById('rmd2');if(s)s.disabled=!e.target.checked}});</script><script>
 /* تنظیمات: فقط یک باکس باز می‌ماند؛ با رفتن به منوی دیگر همه بسته می‌شوند */
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.open||!d.matches('details.settings-group')||!d.closest('#t_set'))return;document.querySelectorAll('#t_set details.settings-group[open]').forEach(x=>{if(x!==d&&!x.contains(d)&&!d.contains(x))x.open=false})},true);
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tb]');if(b&&b.dataset.tb!=='settings')document.querySelectorAll('#t_set details[open]').forEach(x=>x.open=false)},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tb]');if(b&&b.dataset.tb!=='settings')document.querySelectorAll('#t_set details.settings-group[open]').forEach(x=>x.open=false)},true);
 </script></body></html>
