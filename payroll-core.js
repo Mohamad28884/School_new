@@ -18,6 +18,10 @@
     const e=employee||{};
     return {base:first(e,['salary','sal','baseSalary'],0),responsibility:first(e,['responsibility','resp'],0),persons:1+(e&&e.marital==='متأهل'?1:0)+Math.max(0,Math.floor(number(e&&e.kids)||0)),basis:e.salaryBasis||'monthly30',baseInsured:e.baseInsured!==false,responsibilityInsured:e.responsibilityInsured!==false,overtimeInsured:e.overtimeInsured!==false};
   }
+  /* Shareholders: share of the period's net result minus what each one already withdrew. */
+  function shares(holders,net,draws){
+    return (holders||[]).map(h=>{const share=Math.round(net*number(h.pct)/100),drawn=(draws||[]).filter(d=>d.holder===h.id).reduce((a,d)=>a+d.amount,0);return {id:h.id,name:h.name,pct:number(h.pct),share,drawn,remaining:share-drawn};});
+  }
   function selectEmployee(staff,id){
     const active=(staff||[]).filter(x=>x.active!==false);
     return active.find(x=>String(x.id)===String(id))||active[0]||null;
@@ -32,7 +36,22 @@
   function calculate(input){
     const e=input.employee;
     if(!e||e.active===false)return {error:'ابتدا یک کارمند فعال انتخاب کنید.'};
-    const p=profile(e),year=number(input.year),month=number(input.month),ot=number(input.overtime),otherDed=number(input.otherDed),monthDays=number(input.monthDays),workingDays=number(input.workingDays);
+    const p=profile(e);
+    let insuranceDays=0,weeklyHours=0;
+    if(p.basis==='hourly'){
+      p.responsibility=0;
+      const sel=input.selected||[],insure=e.insured!==false&&sel.includes('ei'),ids=insure?['ei','er','eu']:[];
+      if(insure){
+        const max=number(input.monthDays),week=number(input.weeklyHours),auto=week>=30?max:week>0?Math.min(Math.ceil(week),max):0;
+        weeklyHours=week>0?week:0;
+        const manual=!(input.insuranceDays==null||input.insuranceDays==='');
+        if(!manual&&!auto&&number(input.hours)>0)return {error:'ساعت تدریس در هفته را وارد کنید (یا تعداد روز بیمه را دستی بنویسید).'};
+        insuranceDays=input.insuranceDays==null||input.insuranceDays===''?auto:number(input.insuranceDays);
+        if(number(input.hours)>0&&!(Number.isInteger(insuranceDays)&&insuranceDays>=1&&insuranceDays<=max))return {error:'تعداد روز بیمه باید از ۱ تا تعداد روزهای همین ماه باشد.'};
+      }
+      input=Object.assign({},input,{items:(input.items||[]).filter(x=>ids.includes(x.id)),selected:sel.filter(x=>ids.includes(x)),overtime:0,otherDed:0,workingDays:insuranceDays||input.monthDays});
+    }
+    const year=number(input.year),month=number(input.month),ot=number(input.overtime),otherDed=number(input.otherDed),monthDays=number(input.monthDays),workingDays=number(input.workingDays);
     if(!Number.isInteger(year)||year<1300||year>1600||!Number.isInteger(month)||month<1||month>12)return {error:'ماه و سال شمسی را صحیح وارد کنید.'};
     if(!Number.isInteger(monthDays)||monthDays<29||monthDays>31||!Number.isInteger(workingDays)||workingDays<1||workingDays>monthDays)return {error:'روزهای کارکرد باید از ۱ تا تعداد روزهای همین ماه باشد.'};
     if(!Number.isFinite(p.base)||p.base<=0)return {error:'حقوق پایه این کارمند ثبت نشده است؛ در «اطلاعات حقوقی کارمند» مبلغ حقوق پایه را ثبت کنید.'};
@@ -45,7 +64,9 @@
       if(!['fixed','percent','perChild','perPerson'].includes(x.type))return {error:'روش محاسبه «'+x.title+'» مشخص نیست؛ در اطلاعات پایه سالانه یک روش قابل محاسبه انتخاب کنید.'};
     }
     const ratio=workingDays/monthDays;
-    const base=Math.round(p.base*(p.basis==='daily'?workingDays:p.basis==='monthly'?ratio:workingDays/30)),responsibility=Math.round(p.responsibility*ratio),overtime=Math.round(ot),manualDed=Math.round(otherDed),start=base+responsibility+overtime;
+    const hourly=p.basis==='hourly',hours=hourly?number(input.hours):0;
+    if(hourly&&!(Number.isFinite(hours)&&hours>0&&hours<=744))return {error:'ساعت کارکرد این ماه را وارد کنید.'};
+    const base=Math.round(p.base*(hourly?hours:p.basis==='daily'?workingDays:p.basis==='monthly'?ratio:workingDays/30)),responsibility=Math.round(p.responsibility*ratio),overtime=Math.round(ot),manualDed=Math.round(otherDed),start=base+responsibility+overtime;
     const allowances=[],deductions=[];
     let gross=start,insured=(p.baseInsured?base:0)+(p.responsibilityInsured?responsibility:0)+(p.overtimeInsured?overtime:0);
     const amount=(x,bases,prorate)=>{
@@ -80,11 +101,11 @@
     if(manualDed)deductions.push({id:'manual',title:'سایر کسورات این ماه',value:manualDed,type:'fixed'});
     const totalDed=deductions.reduce((a,x)=>a+x.value,0),net=gross-totalDed;
     if(![gross,totalDed,employerInsurance,unemploymentInsurance].every(Number.isSafeInteger)||net<0)return {error:'جمع کسورات از حقوق و مزایا بیشتر است یا مبلغ معتبر نیست.'};
-    return {emp:e.id,year,month,monthDays,workingDays,base,responsibility,overtime,otherDed:manualDed,otherPayable:manualDed+supplement,allowances,deductions,gross,totalDed,net,insuredBase,nonInsuredBase,taxableBase,taxable,employeeInsurance,employerInsurance,unemploymentInsurance,tax,items,employeeSnapshot:Object.assign({},e),profileSnapshot:Object.assign({},p)};
+    return {emp:e.id,year,month,monthDays,workingDays,base,responsibility,overtime,otherDed:manualDed,otherPayable:manualDed+supplement,allowances,deductions,gross,totalDed,net,insuredBase,nonInsuredBase,taxableBase,taxable,employeeInsurance,employerInsurance,unemploymentInsurance,tax,items,hours,insuranceDays,weeklyHours,employeeSnapshot:Object.assign({},e),profileSnapshot:Object.assign({},p)};
   }
   function journalLines(x){
     return [['salary_exp',x.gross,0],['ins_er',x.employerInsurance+x.unemploymentInsurance,0],['salary_pay',0,x.net],['ins_pay',0,x.employeeInsurance+x.employerInsurance+x.unemploymentInsurance],['tax_pay',0,x.tax],['oth_pay',0,x.otherPayable]];
   }
   function earningsRows(x){return [{title:'حقوق پایه',value:x.base},{title:'حق مسئولیت',value:x.responsibility},{title:'اضافه‌کاری / حق‌التدریس',value:x.overtime}].concat(x.allowances||[]);}
-  return {number,profile,selectEmployee,group,defaultInsured,calculate,journalLines,earningsRows};
+  return {shares,number,profile,selectEmployee,group,defaultInsured,calculate,journalLines,earningsRows};
 });

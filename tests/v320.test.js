@@ -1,0 +1,2 @@
+const test=require('node:test'),assert=require('node:assert/strict'),P=require('../payroll-core.js');
+test('teaching-fee staff: no insurance, tax or extra items',()=>{const r=P.calculate({employee:{salary:50000,salaryBasis:'hourly',responsibility:9},year:1405,month:10,monthDays:30,hours:20,overtime:5,items:[{id:'tax',title:'t',type:'percent',value:10,group:'deduction'}],selected:['tax']});assert.equal(r.net,1000000);assert.equal(r.tax||0,0)});

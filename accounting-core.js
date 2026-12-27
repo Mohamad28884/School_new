@@ -31,7 +31,8 @@
     eq: ['3101', 'سرمایه اولیه'],
     surplus: ['3102', 'مازاد (کسری) انباشته'],
     salary_exp: ['5101', 'هزینه حقوق و دستمزد'],
-    ins_er: ['5102', 'هزینه بیمه سهم کارفرما']
+    ins_er: ['5102', 'هزینه بیمه سهم کارفرما'],
+    holder_draw: ['3103', 'برداشت علی‌الحساب سهامداران']
   };
   const FIXED_CODES = new Set(Object.values(FIXED).map(v => v[0]));
   // 4199 / 5299 («سایر») and the standard heads below are reserved; bank accounts live under 1102 (110202…), other cash boxes under 1103.

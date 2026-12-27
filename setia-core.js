@@ -194,6 +194,7 @@
   // نگاشت فرمان صوتی/متنی به گزارش رسمی داخل سامانه.
   function reportIntent(question, ctx) {
     const q = normalize(question || '');
+    if (HOLDER_RE.test(holderNorm(question || ''))) return null;
     if (!/گزارش|فهرست|لیست|تراز|خلاصه|آنالیز|بدهکار/.test(q)) return null;
     // «چطور گزارش بگیرم؟» is a how-to question, not a command to open a report.
     if (/چطور|چطوری|چگونه|چجوری|چه جوری|نحوه|راهنما|آموزش|کجا|مراحل|یاد بده|توضیح بده/.test(q)) return null;
@@ -1802,8 +1803,77 @@
     return studentChoices(left.length ? left : rows);
   }
 
+  // ===== Shareholders & profit sharing («تعریف سهامداران و تقسیم سود») =====
+  const HOLDER_RE = /سهامدار|سهام دار|تقسیم سود|سود سهام|سهم از سود|سهم سود|درصد سهام|درصد سهم(?!.*بیمه)|علی الحساب|علیالحساب/;
+  const holderNorm = v => normalize(v).replace(/[\-_\/\\]/g, ' ').replace(/\s+/g, ' ').trim();
+
+  function holderMatches(q, ctx) {
+    const list = ((ctx.holders && ctx.holders.list) || []);
+    const has = t => t && (' ' + q + ' ').includes(' ' + t + ' ');
+    const full = list.filter(h => has(holderNorm(h.name)));
+    if (full.length) return full;
+    return list.filter(h => has(holderNorm(h.lastName)) || has(holderNorm(h.firstName)));
+  }
+
+  function holderHowTo(q) {
+    const access = 'ثبت، برداشت، ویرایش و حذف فقط با مدیر نهایی و در نسخه ویندوز انجام می‌شود؛ نسخه موبایل فقط‌خواندنی است.';
+    const where = 'مسیر: «حقوق، بیمه، مالیات ← تعریف سهامداران و تقسیم سود».';
+    const out = (title, lines) => ['**' + title + '**', where, ...lines].join('\n');
+    if (/حذف|پاک/.test(q)) return out('حذف سهامدار', ['باکس سهامدار را باز کنید، دکمه قرمز «حذف» را بزنید و رمز عبور را وارد کنید.', 'سهامداری که برداشت ثبت‌شده دارد حذف نمی‌شود.', access]);
+    if (/ویرایش|اصلاح|تغییر|عوض/.test(q)) return out('ویرایش سهامدار', ['باکس سهامدار را باز کنید، «ویرایش» را بزنید، رمز عبور را وارد کنید و نام، کد ملی یا درصد سهم را اصلاح و «ذخیره» کنید.', access]);
+    if (/چاپ|پرینت|گزارش/.test(q)) return out('چاپ گزارش تقسیم سود', ['دوره را تعیین و «محاسبه» را بزنید؛ سپس دکمه «چاپ گزارش تقسیم سود» در پایین صفحه را بزنید.']);
+    if (/برداشت|علی الحساب|علیالحساب/.test(q)) return out('ثبت برداشت علی‌الحساب', ['باکس «برداشت علی‌الحساب» را باز کنید، سهامدار، مبلغ (ریال)، حساب، تاریخ و در صورت نیاز توضیح را وارد و «ثبت برداشت» را بزنید.', 'موجودی حساب باید کافی باشد. مبلغ از حساب کسر و سند ثبت می‌شود و با دکمه «سند» دیده می‌شود.', access]);
+    if (/هشدار|نامشخص|تعیین تکلیف|باقی مانده سهام/.test(q)) return out('سهام تعیین‌نشده', ['وقتی جمع درصد سهامداران کمتر از ۱۰۰ باشد، هشدار زرد و باکس «سهامدار نامشخص» دیده می‌شود. با ثبت سهامدار یا اصلاح درصدها آن را تکمیل کنید.', 'برای سهامدار نامشخص برداشت ثبت نمی‌شود.']);
+    if (/محاسبه|فرمول|حساب میشه|حساب می شود|دوره|تاریخ|بازه/.test(q)) return out('محاسبه سود سهام', ['در باکس «دوره تقسیم سود» تاریخ شروع و پایان را وارد و «محاسبه» را بزنید.', 'سهم هر سهامدار = درآمد خالص دوره × درصد سهام. مانده قابل پرداخت = سهم از سود − جمع برداشت‌های همان دوره. مانده منفی یعنی سهامدار به مدرسه بدهکار است.']);
+    if (/ثبت|اضافه|تعریف|جدید|ایجاد/.test(q)) return out('ثبت سهامدار جدید', ['باکس «سهامدار جدید» را باز کنید، نام، نام خانوادگی، کد ملی ۱۰ رقمی معتبر و درصد سهم را وارد و «ثبت سهامدار» را بزنید.', 'کد ملی تکراری و جمع سهام بیش از ۱۰۰٪ پذیرفته نمی‌شود.', access]);
+    return out('تعریف سهامداران و تقسیم سود', ['باکس سبز بالا درآمد خالص دوره و نوار درصد سهامداران را نشان می‌دهد.', 'بخش‌ها: «سهامدار جدید»، «برداشت علی‌الحساب»، «دوره تقسیم سود»، باکس هر سهامدار و «چاپ گزارش تقسیم سود».', 'باکس بسته سهامدار: نام، کد ملی، درصد سهام، سهم از سود، جمع برداشت و مانده؛ باکس باز: تاریخ و مبلغ برداشت، حساب و شماره سند.', access]);
+  }
+
+  function holderAnswer(question, ctx) {
+    const q = holderNorm(question);
+    if (!q) return null;
+    const keyword = HOLDER_RE.test(q);
+    const named = holderMatches(q, ctx || {});
+    // A holder's name alone counts only with a share-related word, so student/staff questions are left to their own engine.
+    const byName = named.length && /سهم|سهام|برداشت/.test(q) && !/حقوق|فیش|بیمه|مالیات|شهریه|دانش آموز|قسط/.test(q);
+    if (!keyword && !byName) return null;
+    if (/چطور|چطوری|چگونه|چجوری|چه جوری|چه طور|نحوه|روش|کجا|آموزش|راهنما|مراحل|یاد بده|توضیح|چرا|نمیشه|نمی شود|نمی شه|چیست|چیه|یعنی چ|فرمول|رمز|می ?توانم|میتونم|چه کسی/.test(q)) return holderHowTo(q);
+    const data = ctx && ctx.holders;
+    if (!data) return holderHowTo(q);
+    if (!data.list.length) return 'هنوز سهامداری ثبت نشده است.\n\n' + holderHowTo('ثبت');
+    const rial = n => money(Math.abs(n)) + (/ریال/.test(money(0)) ? '' : ' ریال');
+    const pct = n => faNum(n) + '٪';
+    const head = 'دوره: ' + faNum(data.from) + ' تا ' + faNum(data.to) + ' (برای دوره دیگر، تاریخ را در «دوره تقسیم سود» تغییر دهید.)';
+    const balance = h => (h.remaining < 0 ? 'بدهکار به مدرسه: ' : 'مانده قابل پرداخت: ') + rial(h.remaining);
+    const row = h => '• ' + h.name + ' — ' + pct(h.pct) + ' | سهم از سود: ' + rial(h.share) + ' | جمع برداشت: ' + rial(h.drawn) + ' | ' + balance(h);
+    const draw = d => '  - ' + faNum(d.date) + ': ' + rial(d.amount) + ' از «' + d.account + '»، سند ' + faNum(d.doc);
+    const rows = named.length ? named : data.list;
+    const out = ['**سهامداران و تقسیم سود**', head, 'درآمد خالص دوره: ' + (data.net < 0 ? 'منفی ' : '') + rial(data.net)];
+    if (/کد ملی|کدملی/.test(q)) {
+      if (ctx.access !== 'admin') return 'کد ملی سهامداران فقط برای مدیر نهایی نمایش داده می‌شود.';
+      return ['**کد ملی سهامداران**', ...rows.map(h => '• ' + h.name + ': ' + (h.nationalId ? faNum(h.nationalId) : 'ثبت نشده'))].join('\n');
+    }
+    let shown = rows;
+    if (/بدهکار/.test(q)) shown = rows.filter(h => h.remaining < 0);
+    else if (/بیشترین|بالاترین|بزرگترین/.test(q)) shown = [...rows].sort((a, b) => b.pct - a.pct).filter((h, i, l) => h.pct === l[0].pct);
+    else if (/کمترین|کوچکترین/.test(q)) shown = [...rows].sort((a, b) => a.pct - b.pct).filter((h, i, l) => h.pct === l[0].pct);
+    const wantDraws = named.length || /برداشت|علی الحساب|علیالحساب|سند/.test(q);
+    if (!shown.length) out.push('هیچ سهامداری به مدرسه بدهکار نیست.');
+    shown.forEach(h => {
+      out.push(row(h));
+      if (wantDraws) out.push(...(h.draws.length ? h.draws.map(draw) : ['  - برداشتی در این دوره ثبت نشده است.']));
+    });
+    if (!named.length) {
+      out.push('تعداد سهامداران: ' + faNum(data.list.length) + ' | سهام تعیین‌شده: ' + pct(data.assigned) + ' | جمع برداشت‌ها: ' + rial(data.list.reduce((a, h) => a + h.drawn, 0)));
+      if (data.unassigned > 0) out.push('سهام تعیین‌نشده: ' + pct(data.unassigned) + ' (سهم از سود: ' + rial(data.unassignedShare) + ')');
+    }
+    return out.join('\n');
+  }
+
   function analyze(question, context, history) {
     const ctx = context || {};
+    const holder = holderAnswer(question, ctx);
+    if (holder) return holder;
     const parts = splitRequests(question);
     if (parts.length < 2) return pickStudent(question, ctx, history) || analyzeOne(question, context, history);
     let carry = null, month = '';

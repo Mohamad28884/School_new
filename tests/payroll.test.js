@@ -112,10 +112,10 @@ test('actual monthly form previews the correct 31-day wage from the selected emp
  const u=uiContext();u.context.todayJ=()=>[1405,1,1];const text=u.context.payrollForm();assert.match(text,/id="pr_month_days" value="31"/);assert.match(text,/id="pr_work_days" inputmode="numeric" value="31"/);assert.match(text,/id="pr_base" value="107373336"/);
 });
 
-test('payroll page starts with five closed boxes; opening one hides the others',()=>{
+test('payroll page starts with six closed boxes; opening one hides the others',()=>{
  const u=uiContext();u.context.setPay();const h=u.fields.s_pay.innerHTML;
  for(const t of ['پرداخت حقوق و دستمزد','مشاهده فیش حقوقی کارکنان','لیست بیمه کارکنان','ثبت و ویرایش اطلاعات پایه حقوق و دستمزد','لیست مالیات'])assert.ok(h.includes(t),t);
- assert.equal((h.match(/class="settings-group pay-acc"/g)||[]).length,5);assert.ok(!h.includes('id="pr_emp"'));
+ assert.equal((h.match(/class="settings-group pay-acc"/g)||[]).length,6);assert.ok(!h.includes('id="pr_emp"'));
  vm.runInContext("payView='monthly'",u.context);u.context.setPay();const o=u.fields.s_pay.innerHTML;
  assert.match(o,/id="pr_emp"/);assert.equal((o.match(/class="settings-group pay-acc"/g)||[]).length,1);assert.ok(!o.includes('id="ps_year"'));
  vm.runInContext("payView='base'",u.context);u.context.setPay();assert.match(u.fields.s_pay.innerHTML,/id="ps_year"/);
