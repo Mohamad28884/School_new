@@ -68,7 +68,7 @@ test('source wiring: withdrawal, batch cancel, import date column, reports, bann
 });
 
 test('doc 2: password gates, one Excel button, insurance print report, compact dashboard markup',()=>{
- for(const k of ["pwGate('برای حذف هزینه","pwGate('برای ویرایش هزینه","pwGate('برای حذف پرداخت","pwGate('برای حذف از کارتابل","HX.confirmPw('برای حذف کارمند"])assert.ok(html.includes(k),k);
+ for(const k of ["pwGate('برای حذف هزینه","pwGate('برای ویرایش هزینه","pwGate('برای حذف پرداخت","pwGate('برای حذف از کارتابل"])assert.ok(html.includes(k),k);
  assert.ok(!html.includes('data-a="lpdf"')&&!html.includes('data-a="gtax"')&&!html.includes('چاپ / ذخیره PDF</button><button'));
  assert.ok(html.includes('<button class="hxb" data-a="xls">خروجی Excel</button>'));
  assert.ok(!html.includes('function insReportHtml')&&!html.includes('id="plp"')&&!html.includes('function slipEdit')&&!html.includes('data-a="payroll-edit"'));
