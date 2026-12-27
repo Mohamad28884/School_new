@@ -56,7 +56,7 @@ test('one package: versions agree and every build target has a script', () => {
   assert.match(gradle, new RegExp('versionName "' + pkg.version.replace(/\./g, '\\.') + '"'));
   assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), new RegExp('نسخه ' + pkg.version.replace(/\./g, '\\.')));
   ['build:win', 'build:android'].forEach(k => assert.ok(pkg.scripts[k], k));
-  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /madrasehyar-v115/);
+  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /madrasehyar-v116/);
 });
 
 test('packaged Windows app includes every local module the main process requires', () => {
