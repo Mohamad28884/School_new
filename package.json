@@ -1,6 +1,6 @@
 {
   "name": "school-main-setia",
-  "version": "2.9.4",
+  "version": "2.9.5",
   "private": true,
   "description": "Schoolyar with SQLite persistence, Persian Setia AI and offline school management",
   "scripts": {
@@ -27,6 +27,7 @@
     "electron-builder": "24.13.3"
   },
   "dependencies": {
-    "sql.js": "^1.10.3"
+    "sql.js": "^1.10.3",
+    "better-sqlite3-multiple-ciphers": "9.5.0"
   }
 }

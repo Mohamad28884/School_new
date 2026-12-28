@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('schoolyarBridge', Object.freeze({
   verifyLicenseCode: code => ipcRenderer.invoke('schoolyar:verify-license', code),
   setLicenseCode: code => ipcRenderer.invoke('schoolyar:set-license-code', code),
   markLicenseNotice: day => ipcRenderer.invoke('schoolyar:mark-license-notice', day),
+  shadowSave: (data, key) => ipcRenderer.invoke('schoolyar:shadow-save', data, key),
   quit: () => ipcRenderer.invoke('schoolyar:quit'),
   refocus: () => ipcRenderer.invoke('schoolyar:refocus'),
   startDictation: () => ipcRenderer.invoke('schoolyar:dictation'),

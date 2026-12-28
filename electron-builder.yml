@@ -16,6 +16,15 @@ files:
   - electron-main.cjs
   - license-core.cjs
   - electron-preload.cjs
+  - data/db-key.cjs
+  - data/db-service.cjs
+  - data/finance-repository.cjs
+  - data/journal-repository.cjs
+  - data/shadow.cjs
+  - data/store.cjs
+  - data/students-repository.cjs
+  - data/tx.cjs
+  - docs/db-phase1/madreseyar_schema_v2_1.sql
   - manifest.webmanifest
   - sw.js
   - "*.png"
@@ -30,4 +39,5 @@ nsis:
   allowToChangeInstallationDirectory: true
 
 asarUnpack:
+  - "**/*.node"
   - server.js

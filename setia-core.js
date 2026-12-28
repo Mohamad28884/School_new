@@ -1633,7 +1633,7 @@
       if (isStudentProfileQuestion(q)) {
         return `**پروندهٔ مالی همهٔ دانش‌آموزان منطبق با «${q.replace(/پرونده|مالی|ریز|وضعیت|حساب|سوابق|پروفایل/g, '').trim()}»**\nتعداد پرونده‌های منطبق: ${namedStudents.length} نفر\n\n` + namedStudents.map((student, i) => `### پروندهٔ ${i + 1}\n${studentAnswer(student, q)}`).join('\n\n---\n\n');
       }
-      return 'نام واردشده با چند دانش‌آموز تطبیق دارد: ' + namedStudents.slice(0,6).map(x => `${x.student} (${x.class})`).join('، ') + '. لطفاً نام و کلاس را دقیق‌تر بنویسید.';
+      return studentChoices(namedStudents);
     }
     if (!personMatches(q, students, 'student').length && !personMatches(q, staff, 'name').length && !/بدهی|مانده|کلاس|هزینه|درآمد|فیش|حقوق ماه|کارتابل|پیش بینی|معوق|سررسید/.test(q)) {
       const fs = fuzzyPeople(q, students, 'student');
@@ -1740,10 +1740,72 @@
     return null;
   }
   const hasEntity = (text, ctx) => !!entityOf(text, ctx) || MONTH_RE.test(normalize(text));
+  // Several records can share one name: list them with enough detail to tell apart, then accept a row number or a class.
+  const AMBIGUOUS = 'با چند دانش‌آموز تطبیق دارد';
+  function studentChoices(rows) {
+    const fa = n => String(n).replace(/\d/g, d => DIGITS[Number(d)]);
+    const same = x => rows.filter(y => normalize(y.student) === normalize(x.student) && y.class === x.class);
+    let clone = false;
+    const lines = rows.slice(0, 10).map((x, i) => {
+      const twins = same(x), extra = [];
+      if (twins.length > 1) {
+        if (x.father) extra.push('نام پدر: ' + x.father);
+        if (x.studentNo) extra.push('شمارهٔ دانش‌آموزی: ' + x.studentNo);
+        if (new Set(twins.map(t => (t.father || '') + '|' + (t.studentNo || ''))).size < twins.length) clone = true;
+      }
+      return `${fa(i + 1)}. ${x.student} — ${x.class || 'کلاس ثبت نشده'}${extra.length ? ' (' + extra.join('، ') + ')' : ''}: مانده ${money(x.remaining)}، معوق ${money(x.overdue)}`;
+    });
+    return [`نام واردشده ${AMBIGUOUS} (${fa(rows.length)} پرونده):`, ...lines,
+      ...(rows.length > 10 ? [`و ${fa(rows.length - 10)} پروندهٔ دیگر؛ برای محدودکردن، کلاس را بنویسید.`] : []),
+      ...(clone ? ['چند پرونده مشخصات یکسان دارند؛ بررسی کنید تکراری ثبت نشده باشند.'] : []),
+      'برای دیدن پروندهٔ هر کدام، شمارهٔ ردیف یا کلاس را بنویسید.'].join('\n');
+  }
+
+  function namesakes(q, students) {
+    const exact = exactPerson(q, students, 'student');
+    return exact.length > 1 && new Set(exact.map(x => normalize(x.student))).size === 1 ? exact : [];
+  }
+
+  // Returns an answer when the question (or the reply to our list) points at one of several matching students.
+  function pickStudent(question, ctx, history) {
+    const students = Array.isArray(ctx.students) ? ctx.students : [];
+    const q = prepQuestion(question);
+    const narrow = (rows, text) => { const cf = classFilterOf(text, ctx); return cf ? rows.filter(x => cf.match(x.class || '')) : rows; };
+    const group = namesakes(q, students);
+    if (group.length) {
+      const left = narrow(group, q);
+      if (left.length === 1) return studentAnswer(left[0], q);
+      if (!left.length || isStudentProfileQuestion(q)) return null;
+      return studentChoices(left);
+    }
+    const items = Array.isArray(history) ? history : [];
+    const last = items[items.length - 1];
+    if (!last || last.role !== 'bot' || !String(last.text).includes(AMBIGUOUS)) return null;
+    const row = q.match(/^(?:(?:شماره|ردیف|مورد|گزینه) )?(\d{1,3})$/);
+    const byClass = /^(?:(?:پایه|کلاس) [^ ]+ ?){1,2}$/.test(q);
+    if (!row && !byClass) return null;
+    let at = -1, rows = [];
+    for (let i = items.length - 2; i >= 0 && at < 0; i--) {
+      if (items[i].role !== 'user') continue;
+      const hq = prepQuestion(items[i].text);
+      let found = namesakes(hq, students);
+      if (!found.length) found = personMatches(hq, students, 'student');
+      if (found.length > 1) { at = i; rows = narrow(found, hq); }
+    }
+    if (at < 0) return null;
+    const original = prepQuestion(items[at].text);
+    // Replay the class replies given since the list first appeared, so row numbers match what is on screen.
+    items.slice(at + 1).filter(m => m.role === 'user').forEach(m => { const next = narrow(rows, prepQuestion(m.text)); if (next.length > 1) rows = next; });
+    if (row && Number(row[1]) >= 1 && Number(row[1]) <= Math.min(rows.length, 10)) return studentAnswer(rows[Number(row[1]) - 1], original);
+    const left = row ? rows.filter(x => normalize(x.class).split(' ').includes(row[1])) : narrow(rows, q);
+    if (left.length === 1) return studentAnswer(left[0], original);
+    return studentChoices(left.length ? left : rows);
+  }
+
   function analyze(question, context, history) {
     const ctx = context || {};
     const parts = splitRequests(question);
-    if (parts.length < 2) return analyzeOne(question, context, history);
+    if (parts.length < 2) return pickStudent(question, ctx, history) || analyzeOne(question, context, history);
     let carry = null, month = '';
     const answers = [];
     parts.slice(0, 6).forEach(part => {
