@@ -1,6 +1,6 @@
 {
   "name": "school-main-setia",
-  "version": "2.9.5",
+  "version": "2.9.6",
   "private": true,
   "description": "Schoolyar with SQLite persistence, Persian Setia AI and offline school management",
   "scripts": {
