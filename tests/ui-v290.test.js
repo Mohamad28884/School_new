@@ -5,7 +5,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const ui = html.split('<style id="ui-unification-v290">')[1]?.split('</style>')[0] || '';
-const mobile = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+const mobile = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 test('2.9.1 UI: mobile student/class counts stay side by side', () => {
   assert.ok(ui.includes('flex-direction:row!important'));

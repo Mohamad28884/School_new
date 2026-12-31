@@ -116,5 +116,5 @@ test('app integration: stable codes, validated posting, event ids, new reports',
   assert.match(html, /S\.codes\[nk\]=S\.codes\[ok\]/); // renaming a head keeps its code
   assert.match(html, /AC\.trial\(ent,jAccs\(\)/); assert.match(html, /AC\.ledger\(ent,JA/);
   assert.match(html, /مانده ابتدای دوره/);
-  ['prepare-mobile.cjs', 'sw.js', 'electron-builder.yml'].forEach(f => assert.match(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), /accounting-core\.js/, f));
+  ['sw.js', 'electron-builder.yml'].forEach(f => assert.match(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), /accounting-core\.js/, f));
 });

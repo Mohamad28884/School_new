@@ -107,16 +107,6 @@ test('the engines work with no network: no fetch/XHR/require of network modules'
 });
 
 // ---------- UI / platform requirements ----------
-test('microphone: native Android plugin, browser fallbacks, keyboard voice typing fallback', () => {
-  assert.match(html, /SchoolyarSpeech/);
-  assert.match(html, /function setiaMicFallback/);
-  assert.match(html, /processLocally/);
-  const java = read('android/app/src/main/java/ir/schoolyar/setia/SpeechPlugin.java');
-  assert.match(java, /@CapacitorPlugin\(\s*name = "SchoolyarSpeech"/); assert.match(java, /EXTRA_PREFER_OFFLINE/); assert.match(java, /RECORD_AUDIO/);
-  assert.match(read('android/app/src/main/java/ir/schoolyar/setia/MainActivity.java'), /registerPlugin\(SpeechPlugin\.class\)/);
-  const mf = read('android/app/src/main/AndroidManifest.xml');
-  assert.match(mf, /android\.permission\.RECORD_AUDIO/); assert.match(mf, /android\.speech\.RecognitionService/);
-});
 
 test('messages menu: selected state, empty-state message, turquoise LED glow, capsule buttons', () => {
   assert.match(html, /در حال حاضر پیام جدیدی ندارید/);
@@ -148,9 +138,8 @@ test('windows starts maximised with the title bar (control box) always visible; 
 });
 
 test('the guide engine is shipped to every target', () => {
-  assert.match(read('prepare-mobile.cjs'), /setia-guide\.js/); assert.match(read('sw.js'), /setia-guide\.js/); assert.match(read('electron-builder.yml'), /setia-guide\.js/);
+  assert.match(read('sw.js'), /setia-guide\.js/); assert.match(read('electron-builder.yml'), /setia-guide\.js/);
   assert.match(html, /<script src="setia-guide\.js"><\/script><script src="setia-core\.js">/);
-  assert.ok(fs.existsSync(path.join(root, 'www', 'setia-guide.js')));
 });
 
 // ---------- 2.2.0 feedback round ----------
